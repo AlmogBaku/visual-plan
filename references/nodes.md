@@ -6,17 +6,15 @@ HTML around it. (`plan.json`, or `plan.js` with `window.PLAN = {...}`, are accep
 
 ```yaml
 # plan.yaml
-title: Scheduling Sent Messages in PostBox      # 3 to 7 words
-shortTitle: Scheduled Send                       # the browser tab
+title: Send Later in PostBox                     # 3 to 7 words
+shortTitle: Send Later                           # the browser tab
 status: { badge: open, text: 2 decisions open }  # or { badge: keep, text: locked · 2026-10-14 }
 opening: >-
-  PostBox sends mail at once. This page is the design for Send later: …
-examplesNote: "The page uses two people throughout: "
-examples:
-  - { name: Example (Ann), text: schedules one message for 09:00 }
+  A person who writes at night wants the message to arrive in the morning. … This page is the design for …
+done: a message with a send time goes out within one minute of that time.   # true or false when done
 retired: [deferred message]                      # terms the pack must not find in the body
 blocks:                                          # in page order; see below
-  - kind: problem
+  - kind: today
     …
 ```
 
@@ -41,22 +39,26 @@ node <skill dir>/runtime/pack.mjs plan.yaml          # lints, then writes plan.h
 ```
 
 A top-level `profile: explainer` switches the lint for a page about an existing system: only `map` and
-`terms` are required, and every other section is a `section` block. The default is `profile: plan`.
+`terms` are required, every other section is a `section` block, nothing folds, and the page can use
+`examplesNote` with `examples` and a map `walkthrough`. The default is `profile: plan`.
 
 The shapes below are written as JSON-like YAML for brevity; both styles are valid YAML.
 
 ## Blocks
 
-Every block has `kind`, and can have `title` and `sub` (one HTML sentence under the title). Core kinds must
-be present in this order: `problem`, `map`, `decisions`, `goal`, `scope`. Extras in any position:
-`examples` (as `PLAN.examples`), `terms`, `traces`, `constraints`, `data`, `risks`, `reused`, `section`.
+Every block has `kind`, a `title` that says its point, and can have `sub` (one HTML sentence under the
+title). In a plan, `map`, `decisions` and `scope` must be present in this order, and `today` comes first
+when the plan replaces something. The extras (`terms`, `traces`, `constraints`, `data`, `risks`, `reused`)
+render folded to their title and `summary`; `fold: true` or `false` on a block overrides that.
 
 ```js
-{ kind: "problem", problem: "<p>what breaks, for whom, why now</p>",
-  today: { label: "How it works today", items: ["<li> with a file:line reference", "…"] } }
+{ kind: "today", title: "Today, Send means now", sub: "one lead-in sentence",
+  label: "How sending works today", items: ["<li> with a file:line reference", "…"] }   // the items render folded
 
-{ kind: "map", walkthrough: "two lines of plain prose", note: "one hint sentence under the map",
-  legend: [ ["ai", "uses an LLM"], ["code", "plain code"], ["ext", "outside service"], ["data", "data in / out"] ],
+{ kind: "map", note: "one hint sentence under the map",
+  story: { lead: "Follow one message. Ann writes at 23:00 and picks 09:00.",
+           steps: [ { node: "composer", text: "one sentence about that case" } ] },   // one step for each box, in order
+  legend: [ ["ai", "uses an LLM"], ["code", "plain code"], ["ext", "outside service"], ["data", "data in / out"], ["exists", "exists today, not changed"] ],
   root: "map", nodes: { /* id → node, see Nodes */ } }
 
 { kind: "terms", cards: [ { term: "message", cls: "car", title: "One mail", text: "…", example: "…" } ],
@@ -64,7 +66,7 @@ be present in this order: `problem`, `map`, `decisions`, `goal`, `scope`. Extras
 
 { kind: "traces", calls: "one call per line, see Calls", cards: [ { badge: "withheld", title: "…", html: "…" } ] }
 
-{ kind: "constraints", rows: [ { value: "50 per user", by: "the API", badge: "keep", text: "the reason" } ] }
+{ kind: "constraints", summary: "5 limits the plan sets", rows: [ { value: "50 per user", by: "the API", badge: "keep", text: "the reason" } ] }
 
 { kind: "data", cards: [ { badge: "exists", title: "The row", html: "… <pre>one migration</pre> …" } ] }
 
@@ -75,7 +77,6 @@ be present in this order: `problem`, `map`, `decisions`, `goal`, `scope`. Extras
   // the first option is the recommendation; the runtime badges it
 
 { kind: "risks", risks: ["…"], changes: ["…"] }
-{ kind: "goal", items: ["a statement that can be true or false", "…"] }
 { kind: "scope", outside: ["…"], inside: ["work the map does not show, optional"] }
 { kind: "reused", items: ["…"] }
 { kind: "design", file: "alm-48.design.html", sub: "…" }   // the locked mockup beside the plan; the pack inlines it
@@ -115,7 +116,7 @@ Views:
 
 - `diagram`: the boxes as data, the rest as free SVG. Each box names a node (`node: api`, opens it) or a
   part (`part: claim`, shows its note), and its place `x, y, w, h`. The runtime draws the box from the
-  node's `cls` (`ai`, `code`, `ext`, `data`), `title` and `sub` (one or two lines, `\n` between), so the
+  node's `cls` (`ai`, `code`, `ext`, `data`, or `exists` for a dashed box that does not change), `title` and `sub` (one or two lines, `\n` between), so the
   text has one source; a box can override `title`, `sub`, `cls`, and set `dashed: true`. The `svg` string
   holds what the author draws by hand: arrows (`class="arrow" marker-end="url(#ah)"`), labels (`class="m"`
   or `"t"`), frames (`class="grp"` with a `grpt` title), inside the `viewBox` the view declares.

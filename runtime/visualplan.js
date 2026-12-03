@@ -1,5 +1,5 @@
-/* visual-plan runtime. Renders window.PLAN: opening, examples, blocks (core and extras), the map as a node
-   tree of depth 3 with zoom, decisions with option panels, comments, and the Respond sheet. No dependencies. */
+/* visual-plan runtime. Renders window.PLAN: opening, blocks (core, and folded extras), the map as a node
+   tree of depth 3 with zoom and its story, decisions with option panels, comments, and the Respond sheet. No dependencies. */
 (function () {
   'use strict';
   var P = null;
@@ -11,9 +11,10 @@
   function save() { try { localStorage.setItem('visual-plan:' + P.title, JSON.stringify(store)); } catch (e) {} }
 
   /* ---------- blocks ---------- */
-  var KIND_TITLES = { problem: 'Problem, and how it works today', design: 'Design reference', map: 'Map', terms: 'Terms', traces: 'Traces', constraints: 'Constraints', data: 'Data models', decisions: 'Decisions', risks: 'Risks, and what changes for a reader', goal: 'Goal', scope: 'Scope', reused: 'Reused', section: '' };
-  var TOC_TITLES = { problem: 'Problem', design: 'Design', map: 'Map', terms: 'Terms', traces: 'Traces', constraints: 'Constraints', data: 'Data models', decisions: 'Decisions', risks: 'Risks', goal: 'Goal', scope: 'Scope', reused: 'Reused' };
+  var KIND_TITLES = { today: 'Today', design: 'Design reference', map: 'Map', terms: 'Terms', traces: 'Traces', constraints: 'Constraints', data: 'Data models', decisions: 'Decisions', risks: 'Risks, and what changes for a reader', scope: 'Not in this plan', reused: 'Reused', section: '' };
+  var TOC_TITLES = { today: 'Today', design: 'Design', map: 'Map', terms: 'Terms', traces: 'Traces', constraints: 'Constraints', data: 'Data models', decisions: 'Decisions', risks: 'Risks', scope: 'Not in this plan', reused: 'Reused' };
 
+  var FOLDED = { terms: 1, traces: 1, constraints: 1, data: 1, risks: 1, reused: 1 };
   function commentBtn(key, label) {
     var has = store.comments[key] ? ' has' : '';
     return '<button type="button" class="cbtn' + has + '" data-c="' + esc(key) + '" data-label="' + esc(label || key) + '" title="Comment on this part">' + (has ? 'comment ✓' : 'comment') + '</button>';
@@ -35,17 +36,19 @@
   function renderBlock(b, i) {
     var id = b.id || b.kind + (b.kind === 'section' ? i : '');
     var title = b.title || KIND_TITLES[b.kind] || '';
-    var h = '<section class="block" id="' + esc(id) + '">' + (title ? '<h2 class="sec">' + title + '</h2>' : '') + (b.sub ? '<p class="sub">' + nl(b.sub) + '</p>' : '');
+    var fold = b.fold != null ? b.fold : !!FOLDED[b.kind] && P.profile !== 'explainer';
+    var count = (b.rows || b.cards || b.items || b.risks || []).length;
+    var h = '<section class="block" id="' + esc(id) + '">' + (fold ? '<details class="fold"><summary><h2 class="sec">' + title + '</h2><span class="sum">' + (b.summary || (count ? count + ' inside' : '')) + '</span></summary>' : (title ? '<h2 class="sec">' + title + '</h2>' : '')) + (b.sub ? '<p class="sub">' + nl(b.sub) + '</p>' : '');
     switch (b.kind) {
-      case 'problem':
-        h += '<div class="grid2">' + card(id + '/problem', '<h3>Problem</h3><p>' + nl(b.problem) + '</p>', 'Problem') +
-             card(id + '/today', '<h3>' + esc(b.today.label || 'How it works today') + '</h3>' + list(b.today.items), b.today.label || 'How it works today') + '</div>';
+      case 'today':
+        h += '<details class="fold"><summary><h3>' + esc(b.label || 'How it works today') + '</h3><span class="sum">' + b.items.length + ' places in the code</span></summary>' + card(id, list(b.items), 'How it works today') + '</details>';
         break;
       case 'map':
         h += '<div class="crumbs" id="crumbs"></div><div class="stage"><div id="overview"><div class="ov" data-scroll="scroll sideways →"></div><div class="hint">' +
              (b.legend || []).map(function (k) { return '<span class="key"><i class="' + esc(k[0]) + '"></i>' + esc(k[1]) + '</span>'; }).join('') +
-             (b.note ? '<span>' + nl(b.note) + '</span>' : '') + '</div></div><div class="detail" id="detail" hidden></div></div>' +
-             (b.walkthrough ? '<p class="sub" style="margin-top:10px"><b>In two lines:</b> ' + nl(b.walkthrough) + '</p>' : '');
+             '<span class="how">Click a box to zoom in.</span>' + (b.note ? '<span>' + nl(b.note) + '</span>' : '') + '</div></div><div class="detail" id="detail" hidden></div></div>' +
+             (b.story ? '<div class="story">' + (b.story.lead ? '<p class="lead">' + nl(b.story.lead) + '</p>' : '') + '<ol>' + b.story.steps.map(function (st) { return '<li><button type="button" class="step" data-go="' + esc(st.node) + '"><b>' + esc(N[st.node].title) + '</b><span>' + nl(st.text) + '</span><i>zoom in →</i></button></li>'; }).join('') + '</ol></div>' :
+             b.walkthrough ? '<p class="sub" style="margin-top:10px"><b>In two lines:</b> ' + nl(b.walkthrough) + '</p>' : '');
         break;
       case 'terms':
         h += '<div class="termflow">' + (b.cards || []).map(function (c, j) {
@@ -70,8 +73,6 @@
       case 'risks':
         h += '<div class="grid2">' + card(id + '/risks', '<h3>Risks</h3>' + list(b.risks), 'Risks') + card(id + '/changes', '<h3>Behaviour changes</h3>' + list(b.changes), 'Behaviour changes') + '</div>';
         break;
-      case 'goal':
-        h += card(id, list(b.items), 'Goal'); break;
       case 'scope':
         h += (b.inside && b.inside.length ? '<div class="grid2">' + card(id + '/in', '<h3>Also in this plan</h3>' + list(b.inside), 'Also in this plan') + card(id + '/out', '<h3>Not in this plan</h3>' + list(b.outside), 'Not in this plan') + '</div>' : card(id + '/out', '<h3>Not in this plan</h3>' + list(b.outside), 'Not in this plan'));
         break;
@@ -82,7 +83,7 @@
       default:
         h += '<div class="grid2' + (b.wide ? ' wide' : '') + '">' + (b.cards || []).map(function (c, j) { return card(id + '/' + j, (c.title ? '<h3>' + c.title + '</h3>' : '') + nl(c.html), strip(c.title || '')); }).join('') + '</div>';
     }
-    return h + '</section>';
+    return h + (fold ? '</details>' : '') + '</section>';
   }
 
   /* ---------- calls ---------- */
@@ -110,14 +111,14 @@
   function renderDecisions(b, id) {
     var h = '';
     if (b.settled && b.settled.length) {
-      h += '<h3 class="openhead">' + tag('settled') + 'Decisions taken, and what each follows from</h3><div class="tblwrap"><table class="deftable"><tr><th style="width:38%">Decision</th><th style="width:26%">Follows from</th><th>Considered</th><th class="ccol"></th></tr>' +
-           b.settled.map(function (r, k) { return '<tr><td>' + nl(r.decision) + '</td><td>' + nl(r.from) + '</td><td>' + (nl(r.considered) || '—') + '</td><td class="ccol">' + commentBtn(id + '/settled/' + k, strip(r.decision).slice(0, 60)) + '</td></tr>'; }).join('') + '</table></div>';
+      h += '<details class="fold"><summary><h3 class="openhead">' + tag('settled') + b.settled.length + ' decisions taken</h3><span class="sum">what each follows from, and what was considered</span></summary><div class="tblwrap"><table class="deftable"><tr><th style="width:38%">Decision</th><th style="width:26%">Follows from</th><th>Considered</th><th class="ccol"></th></tr>' +
+           b.settled.map(function (r, k) { return '<tr><td>' + nl(r.decision) + '</td><td>' + nl(r.from) + '</td><td>' + (nl(r.considered) || '—') + '</td><td class="ccol">' + commentBtn(id + '/settled/' + k, strip(r.decision).slice(0, 60)) + '</td></tr>'; }).join('') + '</table></div></details>';
     }
     if (b.open && b.open.length) {
-      h += '<h3 class="openhead">Open decisions · ' + b.open.length + '</h3><p class="sub">Open an option to read how it works and what it costs. Press <b>Choose</b> to answer. The first option is the author\'s recommendation. When every decision has an answer, copy the response from the bar below; the author moves the answers into the settled table and offers the lock.</p>';
+      h += '<h3 class="openhead">Open decisions · ' + b.open.length + '</h3><p class="sub">Click an option to see its details. Press <b>Choose</b> to answer. The first option is the recommendation.</p>';
       b.open.forEach(function (d, n) {
         var pick = store.picks[d.id];
-        h += '<div class="dec" id="d-' + esc(d.id) + '" data-dec="' + esc(d.id) + '">' + commentBtn('decision/' + d.id, 'Decision ' + (n + 1) + ' · ' + strip(d.title)) + '<h3>' + tag(pick != null ? 'answered' : 'open') + (n + 1) + ' · ' + d.title + '</h3><p class="ctx">' + nl(d.context) + '</p><div class="opts">';
+        h += '<div class="dec" id="d-' + esc(d.id) + '" data-dec="' + esc(d.id) + '">' + commentBtn('decision/' + d.id, 'Decision ' + (n + 1) + ' · ' + strip(d.title)) + '<h3>' + tag(pick != null ? 'answered' : 'open') + (n + 1) + ' · ' + d.title + '</h3><p class="ctx">' + nl(d.context).replace(/(?:\s|<br>)*<b>(Why now|Known|Affected)/g, '<br><b>$1') + '</p><div class="opts">';
         d.options.forEach(function (o, i) {
           var chosen = pick === i;
           h += '<button type="button" class="opt" data-i="' + i + '" aria-expanded="' + (i === 0 && pick == null) + '">' + (i === 0 ? tag('recommended') : '') + o.label + (chosen ? '<span class="pick">✓ your answer</span>' : '') + '</button>' +
@@ -242,8 +243,24 @@
     chain.forEach(function (k, i) { h += '<span>›</span>' + (i === chain.length - 1 ? '<span>' + esc(N[k].title) + '</span>' : '<button type="button" data-go="' + esc(k) + '">' + esc(N[k].title) + '</button>'); });
     c.innerHTML = h; c.querySelector('[data-home]').onclick = goHome; bindGo(c);
   }
+  function markStep(id) {
+    var top = id; while (top && parentOf[top] && parentOf[top] !== mapBlock.root) top = parentOf[top];
+    document.querySelectorAll('.step').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-go') === top); });
+  }
+  function bindStory() {
+    document.querySelectorAll('.step').forEach(function (b) {
+      var box = function () { return document.querySelector('#overview [data-go="' + b.getAttribute('data-go') + '"]'); };
+      b.onmouseenter = b.onfocus = function () { var g = box(); if (g) g.classList.add('on'); };
+      b.onmouseleave = b.onblur = function () { var g = box(); if (g) g.classList.remove('on'); };
+    });
+    document.querySelectorAll('#overview [data-go]').forEach(function (g) {
+      g.onmouseenter = function () { markStep(g.getAttribute('data-go')); };
+      g.onmouseleave = function () { markStep(current); };
+    });
+  }
   function openDirect(id) {
     if (!N[id]) return;
+    markStep(id);
     var ov = document.getElementById('overview'), dt = document.getElementById('detail');
     ov.hidden = true; dt.hidden = false; renderDetail(id); dt.classList.remove('fade'); void dt.offsetWidth; dt.classList.add('fade');
     crumbs(id); if (location.hash !== '#' + id) history.replaceState(null, '', '#' + id);
@@ -251,7 +268,7 @@
   }
   function goHome() {
     var ov = document.getElementById('overview'), dt = document.getElementById('detail');
-    dt.hidden = true; ov.hidden = false; current = null; crumbs(null); history.replaceState(null, '', location.pathname + location.search);
+    dt.hidden = true; ov.hidden = false; current = null; markStep(null); crumbs(null); history.replaceState(null, '', location.pathname + location.search);
   }
   function renderMap() {
     if (!mapBlock) return;
@@ -353,14 +370,15 @@
     init();
     var h = '<div class="wrap"><h1>' + esc(P.title) + (P.status ? (openDecs.length ? '<a class="tag ' + esc(P.status.badge) + '" href="#decisions">' + esc(P.status.text) + '</a>' : tag(P.status.badge, P.status.text)) : '') + '</h1>';
     if (P.opening) h += '<p class="opening">' + nl(P.opening) + '</p>';
+    if (P.done) h += '<p class="done"><b>Done when</b> ' + nl(P.done) + '</p>';
     if (P.examples && P.examples.length) h += '<div class="exstrip" role="note"><b>Examples on this page.</b> ' + nl(P.examplesNote) + P.examples.map(function (e) { return '<span class="exb"><b>' + esc(e.name) + '</b>' + nl(e.text) + '</span>'; }).join('') + '</div>';
-    h += '<nav class="toc" aria-label="Sections">' + P.blocks.map(function (b, i) { var id = b.id || b.kind + (b.kind === 'section' ? i : ''); var label = b.title && b.kind === 'section' ? b.title : (TOC_TITLES[b.kind] || b.title || b.kind); if (b.kind === 'decisions' && openDecs.length) label += ' · ' + openDecs.length + ' open'; return '<a href="#' + esc(id) + '">' + esc(label) + '</a>'; }).join('') + '</nav>';
+    if (P.blocks.length > 4) h += '<nav class="toc" aria-label="Sections">' + P.blocks.map(function (b, i) { var id = b.id || b.kind + (b.kind === 'section' ? i : ''); var label = b.title && b.kind === 'section' ? b.title : (TOC_TITLES[b.kind] || b.title || b.kind); if (b.kind === 'decisions' && openDecs.length) label += ' · ' + openDecs.length + ' open'; return '<a href="#' + esc(id) + '">' + esc(label) + '</a>'; }).join('') + '</nav>';
     h += P.blocks.map(renderBlock).join('');
     h += '</div>';
     h += '<div class="bar" id="bar"><span class="state"></span><button type="button" class="btn" id="respond">Respond</button>' + (openDecs.length || !decBlock ? '' : '<button type="button" class="btn pri" id="lock">Lock this design</button>') + '</div>';
     h += '<div class="sheet" id="sheet"><div class="pane"><h2>Your response</h2><p class="sub">Copy this text and paste it in the chat. Your answers and struck rows are decisions; your comments are feedback.</p><textarea readonly aria-label="Your response, as text to paste in the chat"></textarea><div class="row"><button type="button" class="btn pri" id="copy">Copy response</button><button type="button" class="btn" id="close">Close</button><span class="sub" id="copied"></span></div></div></div>';
     document.body.innerHTML = h;
-    renderMap();
+    renderMap(); bindStory();
     bindComments(document); bindCalls(document); bindDecisions(document); bindGo(document);
     document.getElementById('respond').onclick = function () { openSheet(false); };
     var lockBtn = document.getElementById('lock'); if (lockBtn) lockBtn.onclick = function () { openSheet(true); };
@@ -370,6 +388,7 @@
       var done = function () { document.getElementById('copied').textContent = 'copied'; };
       if (navigator.clipboard) navigator.clipboard.writeText(ta.value).then(done, function () { document.execCommand('copy'); done(); }); else { document.execCommand('copy'); done(); }
     };
+    document.querySelectorAll('.toc a').forEach(function (l) { l.addEventListener('click', function () { var d = document.querySelector(l.getAttribute('href') + ' details.fold'); if (d && !l.getAttribute('href').match(/decisions/)) d.open = true; }); });
     updateBar();
     var start = (location.hash || '').slice(1);
     if (N[start] && start !== (mapBlock && mapBlock.root)) openDirect(start);

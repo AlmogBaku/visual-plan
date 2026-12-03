@@ -1,34 +1,25 @@
 # A visual plan: the content file. `node ../runtime/pack.mjs example.yaml` makes example.html.
-title: Scheduling Sent Messages in PostBox
+title: Send Later in PostBox
 status:
   badge: open
   text: 2 decisions open
 opening: |-
-  PostBox sends a message the moment a person presses Send.
-  This page is the design for <b>Send later</b>: the person picks a time, and PostBox sends the message at that time, also when the person is offline. It is new code beside the send path that exists.
-  Click a box to zoom in.
-examplesNote: 'The page uses two people throughout: '
-examples:
-  - name: Example (Ann)
-    text: schedules one message for 09:00 the next day
-  - name: Example (Ben)
-    text: has 50 scheduled messages and tries to add one more
+  A person who writes at night wants the message to arrive in the morning. PostBox cannot do that: the only way is to keep the draft and remember.
+  This page is the design for <b>Send later</b>: the person picks a time, and PostBox sends the message at that time.
 retired:
   - deferred message
   - delayed send
 blocks:
-  - kind: problem
-    problem: A person who writes at night wants the message to arrive in the morning. Today the only way is to keep the draft and remember. Support gets this request each week, and two competitors ship it. <b>Why now:</b> the composer is being redesigned this quarter, and the send path got its own worker last month, so the pieces to build on exist.
-    today:
-      label: How sending works today
-      items:
-        - The composer posts the message to <code>POST /messages</code> (<code>server/src/messages/routes.ts:41</code>), which calls the mail provider at once and stores the result.
-        - The send worker (<code>server/src/mail/worker.ts:12</code>) retries a send that the provider refused, up to 3 times, from a retry table.
-        - Drafts live in <code>drafts</code> (<code>server/src/drafts/store.ts:9</code>) and are never sent by the server.
-        - The Sent folder reads <code>messages where status = 'sent'</code> (<code>server/src/folders/sent.ts:18</code>).
+  - kind: today
+    title: Today, Send means now
+    sub: PostBox has one send path. The message goes to the mail provider the moment the person presses Send, and the server never sends a draft.
+    label: How sending works today
+    items:
+      - The composer posts the message to <code>POST /messages</code> (<code>server/src/messages/routes.ts:41</code>), which calls the mail provider at once and stores the result.
+      - The send worker (<code>server/src/mail/worker.ts:12</code>) retries a send that the provider refused, up to 3 times, from a retry table.
+      - Drafts live in <code>drafts</code> (<code>server/src/drafts/store.ts:9</code>) and are never sent by the server.
+      - The Sent folder reads <code>messages where status = 'sent'</code> (<code>server/src/folders/sent.ts:18</code>).
   - kind: map
-    walkthrough: the composer saves the message with a send time instead of sending it. A worker wakes each minute, claims the messages whose time has come, sends each one through the provider that exists, and marks it sent or failed. The person sees the message in a Scheduled folder until it is sent.
-    note: The provider and the Sent folder do not change. Everything new is in the three middle boxes.
     legend:
       - - code
         - plain code
@@ -36,13 +27,15 @@ blocks:
         - outside service
       - - data
         - data in / out
+      - - exists
+        - exists today, not changed
     root: map
     nodes:
       map:
         title: Overview
         view:
           type: diagram
-          viewBox: 0 0 1000 400
+          viewBox: 0 115 1000 265
           label: 'Scheduled send: overview'
           boxes:
             - node: composer
@@ -84,7 +77,6 @@ blocks:
             <path d="M475 236 V288" class="arrow" marker-end="url(#ah)" stroke-dasharray="4 4"/>
             <path d="M665 236 V260 H475" class="arrow" stroke-dasharray="4 4"/>
             <text x="560" y="254" text-anchor="middle" class="m" font-size="11">marks sent or failed</text>
-            <text x="20" y="60" class="t" font-weight="700" font-size="13">New: 1 (one menu), 2, 3, 4, the folder. Existing: 5, the send worker's retry table, the Sent folder.</text>
       composer:
         title: 1 · Composer
         badges:
@@ -353,7 +345,7 @@ blocks:
               - the API of the provider
         notes:
           deliver: The same call, the same credentials, the same rate limit as today. A scheduled send counts against the same quota as a direct send.
-        cls: ext
+        cls: exists
         sub: exists · not changed
       folder:
         title: The Scheduled folder
@@ -426,95 +418,23 @@ blocks:
         exampleLabel: Example (Ann)
         cls: code
         sub: reads the store · edit, send now, cancel
-  - kind: terms
-    sub: The words are the words of the messages API.
-    cards:
-      - term: message
-        cls: car
-        title: One mail
-        text: The text, the recipients and the attachments, with one id. The same id in the store, in the Sent folder and at the provider.
-        example: <b>Ann:</b> the message to the team.
-      - term: scheduled message
-        cls: cell
-        title: A message with a send time
-        text: 'A message the API saved with send_at and status scheduled. It is not a draft: the server owns it until it is sent or cancelled.'
-        example: <b>Ann:</b> the same message, saved for tomorrow 09:00.
-      - term: send time
-        cls: slot
-        title: send_at and zone
-        text: The moment the worker claims the message, stored in UTC with the zone of the person. The worker is late by one minute at most.
-    extra:
-      - title: The older words
-        html: The product brief said "deferred message" and the support tickets say "delayed send". Both mean a scheduled message. The code uses scheduled everywhere.
-  - kind: traces
-    title: 'Traces: one scheduled message'
-    sub: Ann schedules one message for 09:00. The call tree shows each step and what it passes on. The cards show the cases where the behaviour differs.
-    calls: |-
-      Send later › tomorrow 09:00 -- the composer posts the message and the time @ composer
-        POST /scheduled -- checks the time and the limit · inserts the row · 201 @ api
-          insert scheduled_messages -- status scheduled · send_at 07:00Z @ store
-        the Scheduled folder -- lists the row · Edit · Send now · Cancel @ folder
-        worker run at 07:00 -- claims 3 due rows, 100 at most @ worker
-          claim -- status sending · claimed_at now @ store
-          send -- the function that exists · provider id m-1192 @ provider
-          mark sent -- the Sent folder shows the message @ store
-    cards:
-      - badge: withheld
-        title: Send now from the folder
-        html: Ann presses Send now. The folder sets send_at to now. The next run of the worker, within one minute, sends it like any due row. No second send path exists.
-      - badge: round trip
-        title: Edit, then cancel
-        html: Ann changes the time to Monday, then cancels. Both updates run only while the status is scheduled. The message goes back to Drafts with its text; the row is deleted after a day.
-      - badge: failed
-        title: The provider is down
-        html: The send returns 503. The worker marks the row failed with the error. Decision 2 says whether it retries first. The folder shows the error and Send now.
-      - badge: recovered
-        title: The worker dies mid-send
-        html: A row stays in status sending with claimed_at 10 minutes old. The next run treats a claim older than 5 minutes as stale and claims it again. The provider can receive the message twice if the first send got through; the provider id on the row, when present, prevents the second send.
-  - kind: constraints
-    sub: The settings the design takes from the send path that exists, and the ones it adds.
-    rows:
-      - value: 100 rows for each worker run
-        by: The claim query
-        badge: keep
-        text: The batch size of the retry worker that exists. One run sends in under a minute at the rate limit of the provider.
-      - value: A claim is stale after 5 minutes
-        by: The claim query
-        badge: new
-        text: A send takes 10 seconds at most, so 5 minutes is a dead worker, not a slow one.
-      - value: 10 seconds for one send
-        by: The send function
-        badge: keep
-        text: The limit the send path uses today. A longer wait blocks the batch.
-      - value: One minute of tolerance for a time in the past
-        by: The API
-        badge: new
-        text: The clock of a phone can be a minute off. A larger tolerance would send at once what the person meant for later.
-      - value: The cancelled row is deleted after one day
-        by: A nightly job that exists
-        badge: flag
-        text: Support can ask to see what was cancelled. One day is a guess; make sure with support before the lock.
-  - kind: data
-    sub: The one new table, and what the API returns.
-    cards:
-      - badge: new
-        title: The table · <code>scheduled_messages</code>
-        html: |-
-          <p>One row for each scheduled message, keyed by the message id. The worker reads it by time, the folder by person.</p><div class="box"><pre>create table scheduled_messages (
-            id uuid primary key,
-            user_id uuid not null,
-            send_at timestamptz not null,
-            zone text not null,
-            status text not null default 'scheduled',
-            claimed_at timestamptz,
-            provider_id text,
-            error text
-          );
-          create index on scheduled_messages (send_at) where status = 'scheduled';
-          create index on scheduled_messages (user_id, status);</pre></div><p>The message text lives in <code>messages</code> as today; this table holds only the schedule.</p>
-      - badge: exists
-        title: The response of <code>POST /scheduled</code>
-        html: '<p>201 with the id and the status, the same shape <code>POST /messages</code> returns today, so the composer handles both with one function. 422 with a reason the person can read: a time in the past, or the limit.</p>'
+    title: 'After: the message waits in a store until its time'
+    sub: Three new parts sit beside the send path. The mail provider and the Sent folder do not change.
+    story:
+      lead: Follow one message. Ann writes at 23:00 and picks 09:00 the next day.
+      steps:
+        - node: composer
+          text: Ann picks 09:00 in the new Send later menu. Nothing is sent.
+        - node: api
+          text: The API saves the message with its send time. It refuses a time in the past.
+        - node: store
+          text: The store holds one row for the message, with the status scheduled.
+        - node: folder
+          text: Until 09:00, Ann sees the message in the Scheduled folder. She can edit it, send it now, or cancel it.
+        - node: worker
+          text: At 09:00 the worker claims the row and sends the message. Ann can be offline.
+        - node: provider
+          text: The mail provider delivers the message, through the same function as a direct send.
   - kind: decisions
     settled:
       - decision: The worker sends; the API never does.
@@ -562,6 +482,33 @@ blocks:
             costs: 2% of scheduled sends need the person to notice and act.
             effort: None.
             reversible: Yes, a retry can be added later.
+    title: Two decisions are yours
+    sub: The design above holds for each answer. The answers set one limit and one branch in the worker.
+  - kind: constraints
+    sub: The settings the design takes from the send path that exists, and the ones it adds.
+    rows:
+      - value: 100 rows for each worker run
+        by: The claim query
+        badge: keep
+        text: The batch size of the retry worker that exists. One run sends in under a minute at the rate limit of the provider.
+      - value: A claim is stale after 5 minutes
+        by: The claim query
+        badge: new
+        text: A send takes 10 seconds at most, so 5 minutes is a dead worker, not a slow one.
+      - value: 10 seconds for one send
+        by: The send function
+        badge: keep
+        text: The limit the send path uses today. A longer wait blocks the batch.
+      - value: One minute of tolerance for a time in the past
+        by: The API
+        badge: new
+        text: The clock of a phone can be a minute off. A larger tolerance would send at once what the person meant for later.
+      - value: The cancelled row is deleted after one day
+        by: A nightly job that exists
+        badge: flag
+        text: Support can ask to see what was cancelled. One day is a guess; make sure with support before the lock.
+    title: The limits the plan sets
+    summary: 5 limits, each with its reason
   - kind: risks
     risks:
       - A worker that runs on two machines claims the same rows only if the claim statement is wrong; the test with two workers is the proof.
@@ -571,30 +518,13 @@ blocks:
       - The Sent folder shows messages that the person did not send by hand; their sent time is the worker's time, not the save time.
       - Drafts no longer hold a message that was scheduled; it is in the Scheduled folder until it is sent or cancelled.
       - Support sees a new status, failed, with the error of the provider.
-  - kind: goal
-    items:
-      - A person can pick a time in the composer, and the message is sent within one minute of that time.
-      - A scheduled message can be edited, sent now or cancelled until the worker claims it.
-      - Two workers never send the same message twice.
-      - A send that the provider refuses ends as failed with its error, visible in the folder.
-      - The Sent folder and the mail provider are not changed.
+    title: What can go wrong, and what a reader sees change
+    summary: 3 risks, 3 changes
   - kind: scope
-    inside:
-      - The Send later menu in the composer, with presets and a date picker.
-      - The route <code>POST /scheduled</code> with the time and limit checks.
-      - The table <code>scheduled_messages</code> and its two indexes.
-      - 'The worker: claim, send through the function that exists, mark.'
-      - The Scheduled folder with edit, send now and cancel.
-      - The retry branch, if decision 2 takes it.
     outside:
       - 'Recurring sends (every Monday): a later change, on the same table.'
       - A per-recipient send time, or send at the recipient's morning.
       - Changes to the mail provider, the Sent folder or the direct send path.
       - 'A notification when a scheduled send fails: support asked; it needs the notification service, which is its own plan.'
-  - kind: reused
-    sub: The code is new. These are the parts it calls.
-    items:
-      - The send function and the provider credentials of the direct send path.
-      - The claim-with-stale-timeout shape of the retry worker that exists.
-      - The message id and the response shape of <code>POST /messages</code>.
-      - The nightly cleanup job, for cancelled rows.
+    title: What this plan leaves out
+done: a message with a send time goes out within one minute of that time, also when the person is offline, and no message goes out twice.

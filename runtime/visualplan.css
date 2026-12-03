@@ -30,6 +30,7 @@ h1 { font: 800 clamp(26px, 3.6vw, 36px)/1.1 var(--display); letter-spacing: -.01
 h1 .tag { vertical-align: middle; font-size: 12px; margin-left: 8px; }
 h2.sec { font: 800 26px/1.2 var(--display); margin: 0 0 12px; }
 .opening { color: var(--muted); font-size: 18px; max-width: 72ch; margin: 0 0 14px; }
+.done { max-width: 72ch; margin: 0 0 14px; } .done b { font: 600 11.5px var(--mono); letter-spacing: .09em; text-transform: uppercase; color: var(--code); margin-right: 8px; }
 .toc { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 18px; }
 .toc a { font: 600 14px var(--body); color: var(--fg); text-decoration: none; border: 1px solid var(--line); background: var(--surface); padding: 6px 12px; border-radius: 99px; }
 .toc a:hover, .toc a:focus-visible { border-color: var(--accent); color: var(--accent); outline: none; }
@@ -94,22 +95,23 @@ a.tag { text-decoration: none; }
 .ov::after, .diag::after { content: attr(data-scroll); display: none; position: sticky; left: 0; font: 600 12px var(--body); color: var(--muted); padding: 0 4px 6px; }
 .ov svg { display: block; width: 100%; min-width: 720px; height: auto; }
 .diag svg { display: block; width: 100%; min-width: 600px; height: auto; }
+.hint .how { color: var(--accent); font-weight: 600; }
 .hint { font-size: 14px; color: var(--muted); padding: 0 18px 14px; display: flex; gap: 18px; flex-wrap: wrap; align-items: center; }
 .key { display: inline-flex; gap: 6px; align-items: center; } .key i { width: 12px; height: 12px; border-radius: 3px; border: 1.5px solid; display: inline-block; }
 .key i.ai { background: var(--ai-soft); border-color: var(--ai); } .key i.code { background: var(--code-soft); border-color: var(--code); }
-.key i.ext { background: var(--ext-soft); border-color: var(--ext); } .key i.data { background: var(--data-soft); border-color: var(--data); }
+.key i.exists { background: var(--sunk); border-color: var(--muted); border-style: dashed; } .key i.ext { background: var(--ext-soft); border-color: var(--ext); } .key i.data { background: var(--data-soft); border-color: var(--data); }
 svg text { font-family: var(--body); }
 svg .t { fill: var(--fg); } svg .m { fill: var(--muted); }
 svg .ai { fill: var(--ai-soft); stroke: var(--ai); } svg .code { fill: var(--code-soft); stroke: var(--code); }
 svg .ext { fill: var(--ext-soft); stroke: var(--ext); } svg .data { fill: var(--data-soft); stroke: var(--data); }
-svg .frame { fill: var(--sunk); stroke: var(--line); }
+svg .exists { fill: var(--sunk); stroke: var(--muted); stroke-dasharray: 5 4; } svg .frame { fill: var(--sunk); stroke: var(--line); }
 svg .arrow { stroke: var(--muted); fill: none; stroke-width: 1.8; } svg .arrowhead { fill: var(--muted); }
 svg .badge-ai { fill: var(--ai); } svg .badge-code { fill: var(--code); } svg .badge-t { fill: var(--surface); }
 svg .grp { fill: none; stroke: var(--line); stroke-dasharray: 6 4; } svg .grpt { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
 svg .lbl2 { font-size: 12.5px; font-weight: 700; } svg .sm { font-size: 10.5px; }
 svg .nd { cursor: pointer; } svg .nd rect { stroke-width: 1.6; transition: stroke-width .15s; }
 svg .nd:hover rect, svg .nd.on rect, svg .nd:focus-visible rect { stroke-width: 3.2; } svg .nd:focus { outline: none; }
-svg .zoom { fill: var(--accent); font-size: 11px; font-weight: 700; opacity: 0; transition: opacity .15s; }
+svg .zoom { fill: var(--accent); font-size: 15px; font-weight: 700; opacity: .55; transition: opacity .15s; }
 svg .nd:hover .zoom, svg .nd:focus-visible .zoom { opacity: 1; }
 
 /* node detail */
@@ -177,7 +179,7 @@ svg .nd:hover .zoom, svg .nd:focus-visible .zoom { opacity: 1; }
 /* decisions */
 .dec { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; margin-top: 12px; position: relative; }
 .dec h3 { margin: 0 0 8px; font-size: 16.5px; }
-.ctx { font-size: 14.5px; margin: 0 0 6px; }
+.ctx { font-size: 14.5px; line-height: 1.7; margin: 0 0 6px; max-width: 86ch; }
 .opts { display: grid; gap: 8px; margin-top: 10px; }
 .opt { text-align: left; font: 600 14.5px var(--body); color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; cursor: pointer; }
 .opt:hover, .opt:focus-visible { border-color: var(--accent); outline: none; }
@@ -212,3 +214,24 @@ svg .nd:hover .zoom, svg .nd:focus-visible .zoom { opacity: 1; }
   .card > h3, .dec > h3 { padding-right: 0; padding-top: 26px; }
   .detail { padding: 18px 16px 22px; } .node { max-width: none; } .optd dl { grid-template-columns: 1fr; }
 }
+
+/* folded sections */
+details.fold > summary { display: flex; gap: 14px; align-items: baseline; flex-wrap: wrap; cursor: pointer; list-style: none; padding: 12px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+details.fold > summary::-webkit-details-marker { display: none; }
+details.fold > summary::before { content: '+'; font: 700 16px var(--mono); color: var(--accent); width: 12px; }
+details.fold[open] > summary::before { content: '−'; }
+details.fold > summary:hover { border-color: var(--accent); }
+details.fold > summary h2.sec, details.fold > summary h3 { margin: 0; font-size: 18px; }
+details.fold > summary .sum { color: var(--muted); font-size: 14.5px; }
+details.fold[open] > summary { margin-bottom: 12px; }
+
+/* story: one example followed through the map */
+.story { margin-top: 18px; max-width: 880px; }
+.story .lead { font-size: 17.5px; margin: 0 0 10px; }
+.story ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.step { display: grid; grid-template-columns: 170px minmax(0, 1fr) auto; gap: 14px; align-items: baseline; width: 100%; text-align: left; font: inherit; color: var(--fg); background: none; border: 1px solid transparent; border-left: 3px solid var(--line); border-radius: 0 10px 10px 0; padding: 8px 12px; cursor: pointer; }
+.step b { font: 700 15px var(--display); }
+.step i { font: 600 12.5px var(--body); color: var(--accent); opacity: 0; }
+.step:hover, .step:focus-visible, .step.on { background: var(--surface); border-color: var(--line); border-left-color: var(--accent); outline: none; }
+.step:hover i, .step:focus-visible i, .step.on i { opacity: 1; }
+@media (max-width: 700px) { .step { grid-template-columns: minmax(0, 1fr); gap: 2px; } }

@@ -50,7 +50,7 @@ const walk = (v, path, fn) => {
 };
 
 // ---- structure
-const CORE = plan ? ['problem', 'map', 'decisions', 'goal', 'scope'] : ['map', 'terms'];
+const CORE = plan ? ['map', 'decisions', 'scope'] : ['map', 'terms'];
 const kinds = P.blocks.map((b) => b.kind);
 let last = -1;
 for (const k of CORE) {
@@ -67,6 +67,8 @@ for (const b of P.blocks.filter((x) => x.kind === 'design')) {
   else if (!existsSync(resolve(dirname(src), b.file))) err('design: file not found: ' + b.file);
 }
 if (!P.opening) err('opening is missing');
+if (plan && !P.done) err('done is missing: one sentence that is true when the change is done');
+if (plan) for (const b of P.blocks) if (!b.title && b.kind !== 'design') warn(b.kind + ': no title; say the point of the section in one sentence');
 
 const mapBlock = P.blocks.find((b) => b.kind === 'map');
 if (mapBlock) {
@@ -88,6 +90,10 @@ if (mapBlock) {
     if (n.view && n.view.type === 'diagram' && !n.view.boxes && !/<svg/.test(n.view.svg || '')) err('map: node "' + id + '" diagram has no boxes and its svg is not a full <svg> element');
     if (n.view && n.view.type === 'parts') for (const p of n.view.parts) if (!(n.notes || {})[p[1]]) warn('map: node "' + id + '" part "' + p[1] + '" has no note');
   }
+  const steps = (mapBlock.story || {}).steps || [];
+  if (plan && !steps.length) err('map: story is missing: one example, one step for each box');
+  for (const st of steps) if (!N[st.node]) err('map: story step names "' + st.node + '", which does not exist');
+  if (steps.length) for (const b of ((N[mapBlock.root] || {}).view || {}).boxes || []) if (b.node && !steps.some((st) => st.node === b.node)) warn('map: box "' + b.node + '" has no step in the story');
   let changed = true;
   while (changed) { changed = false; for (const [a, b] of edges) { if (depth[a] && !depth[b]) { depth[b] = depth[a] + 1; changed = true; } } }
   for (const [a, b] of edges) if (!N[b]) err('map: node "' + a + '" opens "' + b + '", which does not exist');
@@ -107,8 +113,9 @@ if (dec) {
 }
 
 // ---- no code in the plan
-const ALLOWED_CODE = /^blocks\[\d+\]\.(today|cards\[\d+\]\.html|open\[\d+\]\.context)/; // current state, data cards, decision context
-const ALLOWED_REF = /^blocks\[\d+\]\.(today|open\[\d+\]\.context|settled)/;
+const TODAY = 'blocks\\[' + kinds.indexOf('today') + '\\]\\.items'; // the today block: evidence about the current code
+const ALLOWED_CODE = new RegExp('^(' + TODAY + '|blocks\\[\\d+\\]\\.(cards\\[\\d+\\]\\.html|open\\[\\d+\\]\\.context))'); // data cards, decision context
+const ALLOWED_REF = new RegExp('^(' + TODAY + '|blocks\\[\\d+\\]\\.(open\\[\\d+\\]\\.context|settled))');
 walk(P.blocks, 'blocks', (s, path) => {
   if (/<pre|```|\bdef |\bclass \w+\(|=>\s*\{|function\s*\(/.test(s) && !ALLOWED_CODE.test(path) && !/\.svg$/.test(path) && !/\.calls$|view\.text$|\.example$/.test(path)) err('code in the plan at ' + path);
   if (plan && /\b[\w\/-]+\.(py|ts|js|go|java|rs|rb|sql|md|yaml|yml|toml)(:\d+)?\b/.test(strip(s)) && !ALLOWED_REF.test(path) && !/\.svg$|\.calls$|view\.text$|\.example$|retired/.test(path)) warn('file reference outside current state or a decision at ' + path);

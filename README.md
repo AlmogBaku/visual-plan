@@ -89,19 +89,19 @@ It also accepts `plan.json`, or `plan.js` with `window.PLAN = {...}`.
 
 ## How it works
 
-A page is a list of blocks. The core blocks are always present, in this order:
+A page tells one story, top to bottom. These blocks are always written, in this order:
 
 | Block | Holds |
 |---|---|
-| **opening** | The change and the place, in a few words, and what this page is |
-| **problem** | What breaks, for whom, why now, and only the parts of today's code the plan replaces |
-| **map** | The overview diagram of the target design, as a node tree, with a two-line walkthrough |
-| **decisions** | Settled decisions as a table; open decisions as questions with options |
-| **goal** | The acceptance checks |
+| **opening** | What breaks and for whom, what this page is, and one "Done when" sentence |
+| **today** | How it works today, in one sentence; the parts the plan replaces, folded, with file references |
+| **map** | The overview diagram of the target design, as a node tree, with one real example followed step by step |
+| **decisions** | Open decisions as questions with options; settled decisions as a folded table |
 | **scope** | What is out |
 
-Extras appear only when they have content: examples, design reference, terms, traces, constraints, data
-models, risks and behaviour changes, reused parts.
+Every block has a title that says its point, so the titles alone tell the design. Extras are written only
+when a test is true for the plan, and then folded to one line: terms, traces, constraints, data models,
+risks and behaviour changes, reused parts. A locked design reference stays open.
 
 A page has two states. **Open**: one or more decisions wait for you, and the Respond sheet has no Lock.
 **Locked**: every decision is settled and dated. A plan moves from open to locked by your answers, never
