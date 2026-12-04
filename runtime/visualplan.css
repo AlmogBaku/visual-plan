@@ -224,9 +224,9 @@ svg .nd:hover .zoom, svg .nd:focus-visible .zoom { opacity: 1; }
 .cbox { margin-top: 10px; } .cbox label { display: block; font: 600 13px var(--body); color: var(--muted); } .cbox textarea { margin-top: 4px; }
 .cbox textarea { width: 100%; min-height: 60px; font: 14px var(--body); padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--fg); resize: vertical; }
 .bar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 10px; align-items: center; justify-content: flex-end; padding: 10px 18px; background: var(--surface); border-top: 1px solid var(--line); z-index: 5; font-size: 14px; color: var(--muted); }
-.bar .acts { display: flex; gap: 10px; margin-left: auto; } .bar .state a { color: var(--accent); } /* the second step of a lock looks like a different bar: tinted, edged in green, and the button asks for the tap */
-.bar { transition: background-color .18s ease-out; } .bar.confirm { background: var(--code-soft); border-top: 2px solid var(--code); padding-top: 9px; } .bar.confirm .state { color: var(--fg); } .bar.confirm .state b { font-weight: 700; }
-.btn.ask { outline: 2px solid var(--code); animation: ask .9s cubic-bezier(.16, 1, .3, 1) 2; } @keyframes ask { from { outline-offset: 0; } to { outline-offset: 7px; outline-color: transparent; } }
+.bar .acts { display: flex; gap: 10px; margin-left: auto; } .bar .state a { color: var(--accent); } /* the second step of a lock looks like a different bar: amber where the first step is green, and the button asks for the tap */
+.bar { transition: background-color .18s ease-out; } .bar.confirm { background: var(--warn-soft); border-top: 2px solid var(--warn); padding-top: 9px; } .bar.confirm .state { color: var(--fg); } .bar.confirm .state b { font-weight: 700; }
+.btn.ask, .btn.ask:hover { background: var(--warn); border-color: var(--warn); } .btn.ask { outline: 2px solid var(--warn); animation: ask .9s cubic-bezier(.16, 1, .3, 1) 2; } @keyframes ask { from { outline-offset: 0; } to { outline-offset: 7px; outline-color: transparent; } }
 @media (prefers-reduced-motion: reduce) { .btn.ask { animation: none; outline-offset: 3px; } .bar { transition: none; } }
 .bar .sent { color: var(--code); font-weight: 600; } .bar .sent:not(:empty) ~ .acts, .bar:has(.sent:not(:empty)) .state { display: none; }
 .sheet { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: none; z-index: 6; }

@@ -359,7 +359,7 @@
     var written = c + k + (n - left) > 0, verb = barState.sends ? 'Send' : 'Copy', st, acts;
     if (barState.confirming) {
       st = '<b>One more tap locks this design.</b> The agent then starts the work.';
-      acts = [['cancel', 'Cancel', ''], ['confirm', 'Lock now', 'ok ask']];
+      acts = [['cancel', 'Cancel', ''], ['confirm', 'Confirm lock', 'ok ask']];
     } else if (left) {
       st = left + ' of ' + plural(n, 'decision') + ' to answer' + (notes ? ' · ' + notes : '') + ' · <a href="#d-' + esc(open[0].id) + '">go to the next</a>';
       acts = [['send', verb + ' answers', written ? '' : 'off']];
