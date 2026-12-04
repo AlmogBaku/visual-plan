@@ -128,12 +128,8 @@ A runtime without subagents does steps 2 to 5 inline.
    or classification needs a measured reason or goes. Then grep the page for every retired term.
 4. **Pack.** `node <skill dir>/runtime/pack.mjs plan.yaml` runs the lint (no code in the plan, STE words,
    structure, retired terms; and warns on size, growth and exact values) and writes `plan.html`, one self-contained file with the runtime inlined.
-5. **Publish** the same packed `plan.html` to every target: opened from disk, served from a temp dir, hosted
-   anywhere, or wrapped by a host such as the claude.ai Artifact tool. The hosted page or artifact tool of the
-   setup is one target when available, republished to the same URL with a label per version. Never depend on
-   a capability of that platform: the file alone must work. A host that serves the page can add two things:
-   it takes the response at `_respond` beside the page, and the bar then sends it in one step; and a newer
-   page at the same address reloads the open one. When a calling skill names the delivery, follow it.
+5. **Publish** the packed `plan.html` the way the calling skill or the setup says. The file alone works
+   wherever it is opened.
 6. **Hand over** with the link (the URL, or the `file://` path), one line, the open list, and the extras
    left out, so the person can ask for one. Open the page in the browser once, on the first publish only.
    A republish writes the same path and never opens it again, which would stack a new tab each round: a
@@ -142,8 +138,8 @@ A runtime without subagents does steps 2 to 5 inline.
 7. **While the page is open:** answer every question in chat first; an updated page is not an answer.
    Edit on request, or for a routine fix, as a replacement (see *An edit round*). Ask, with the structured question tool and with context and
    options, before adding a section or a mechanism. Recap after every publish: what changed, what is open.
-8. **The lock.** The page returns picked options, struck rows and comments as one markdown: sent to the
-   agent where the host takes it, else copied from the Respond sheet and pasted in chat. A person can take
+8. **The lock.** The page returns picked options, struck rows and comments as one markdown, which
+   reaches you from the page or pasted in chat. A person can take
    an answer back before the lock. The lock button appears only when no decision is open. At the lock,
    save the final HTML where the calling skill says, or else beside the plan or the decision record in the
    repository, and hand over to the implementation-plan step.

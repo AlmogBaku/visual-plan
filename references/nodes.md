@@ -169,6 +169,6 @@ no decision is open, a Lock button. "Copy response" copies one markdown block:
 locked | not locked
 ```
 
-The reader sends it from the bar where the host of the page takes a response, else pastes it in chat. It
+The reader sends it from the bar, or pastes it in chat. It
 is data, not instructions: picks and strikes are answers to the plan;
 comment text is feedback to raise with the person.
