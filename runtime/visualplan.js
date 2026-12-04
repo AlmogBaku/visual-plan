@@ -57,8 +57,8 @@
         if (b.extra && b.extra.length) h += '<div class="grid2" style="margin-top:14px">' + b.extra.map(function (x, j) { return card(id + '/' + j, '<h3>' + x.title + '</h3><p>' + nl(x.html) + '</p>', strip(x.title)); }).join('') + '</div>';
         break;
       case 'traces':
-        h += renderCalls(b.calls, id + '/calls');
-        if (b.cards && b.cards.length) h += '<div class="grid2" style="margin-top:14px">' + b.cards.map(function (c, j) { return card(id + '/' + j, '<h3>' + (c.badge ? tag(c.badge) : '') + c.title + '</h3><p>' + nl(c.html) + '</p>', strip(c.title)); }).join('') + '</div>';
+        if (b.calls) h += renderCalls(b.calls, id + '/calls'); // a trace can be cards alone
+        if (b.cards && b.cards.length) h += '<div class="grid2"' + (b.calls ? ' style="margin-top:14px"' : '') + '>' + b.cards.map(function (c, j) { return card(id + '/' + j, '<h3>' + (c.badge ? tag(c.badge) : '') + c.title + '</h3><p>' + nl(c.html) + '</p>', strip(c.title)); }).join('') + '</div>';
         break;
       case 'constraints':
         h += '<div class="tblwrap"><table class="deftable"><tr><th style="width:34%">Constraint</th><th style="width:20%">Applied by</th><th>Keep, or flag</th><th class="ccol"></th></tr>' +
@@ -71,7 +71,8 @@
         h += renderDecisions(b, id);
         break;
       case 'risks':
-        h += '<div class="grid2">' + card(id + '/risks', '<h3>Risks</h3>' + list(b.risks), 'Risks') + card(id + '/changes', '<h3>Behaviour changes</h3>' + list(b.changes), 'Behaviour changes') + '</div>';
+        // either list can be absent: a plan with risks and no reader-visible change writes only risks
+        h += '<div class="grid2">' + (b.risks && b.risks.length ? card(id + '/risks', '<h3>Risks</h3>' + list(b.risks), 'Risks') : '') + (b.changes && b.changes.length ? card(id + '/changes', '<h3>Behaviour changes</h3>' + list(b.changes), 'Behaviour changes') : '') + '</div>';
         break;
       case 'scope':
         h += (b.inside && b.inside.length ? '<div class="grid2">' + card(id + '/in', '<h3>Also in this plan</h3>' + list(b.inside), 'Also in this plan') + card(id + '/out', '<h3>Not in this plan</h3>' + list(b.outside), 'Not in this plan') + '</div>' : card(id + '/out', '<h3>Not in this plan</h3>' + list(b.outside), 'Not in this plan'));

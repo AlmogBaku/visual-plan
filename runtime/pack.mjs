@@ -50,6 +50,7 @@ const walk = (v, path, fn) => {
 };
 
 // ---- structure
+const TODAY_PATH = 'blocks\\[' + P.blocks.map((b) => b.kind).indexOf('today') + '\\]\\.items';
 const CORE = plan ? ['map', 'decisions', 'scope'] : ['map', 'terms'];
 const kinds = P.blocks.map((b) => b.kind);
 let last = -1;
@@ -124,8 +125,53 @@ if (dec) {
   if ((dec.open || []).length === 0 && !(P.status && /lock/i.test(P.status.text || ''))) warn('no open decision: the status should say locked');
 }
 
+// ---- size (plan only): a brief that grows with every edit round stops being read. The pack measures the
+// page, compares it with its last good pack (a `.size.json` file beside the plan) and warns on growth the
+// design does not explain. The guide numbers are in references/sections.md › Size; none of them is a gate.
+const counts = {};
+const sizeFile = src.replace(/\.[^.\/]+$/, '') + '.size.json';
+if (plan) {
+  const blk = (k) => P.blocks.find((b) => b.kind === k) || {};
+  const root = mapBlock ? (mapBlock.nodes || {})[mapBlock.root] || {} : {};
+  counts['map boxes'] = ((root.view || {}).boxes || []).length;
+  counts['map nodes'] = mapBlock ? Object.keys(mapBlock.nodes || {}).length : 0;
+  counts['open decisions'] = (blk('decisions').open || []).length;
+  counts['settled decisions'] = (blk('decisions').settled || []).length;
+  counts['extras'] = P.blocks.filter((b) => !['today', 'map', 'decisions', 'scope', 'design'].includes(b.kind)).length;
+  // visible words: svg markup, mockups and retired lists are not text the reader reads; open decisions are
+  // the page's purpose, so the count measures everything around them
+  let words = 0;
+  walk(P, 'plan', (s, path) => { if (!/svg$|retired|\.file$|\.open\[/.test(path)) words += strip(String(s).replace(/<svg[\s\S]*?<\/svg>/g, ' ')).split(/\s+/).filter(Boolean).length; });
+  counts.words = words;
+  const GUIDE = { 'map boxes': 7, 'settled decisions': 8, words: 2400 };
+  for (const k of Object.keys(GUIDE)) if (counts[k] > GUIDE[k]) warn('size: ' + k + ' ' + counts[k] + ' is over the guide of ' + GUIDE[k] + '; merge, fold into a zoom, or cut before you add (sections.md › Size)');
+  if (P.done && strip(P.done).split(/(?<=[.!?])\s+/).filter(Boolean).length > 1) warn('done: one sentence');
+  // growth between rounds: words up by more than a sixth while the design (boxes, nodes, open decisions) stayed the same
+  let prev = null;
+  try { prev = JSON.parse(readFileSync(sizeFile, 'utf8')); } catch (e) { prev = null; }
+  if (prev) {
+    counts._delta = Object.keys(counts).filter((k) => k !== '_delta' && prev[k] != null && prev[k] !== counts[k]).map((k) => k + ' ' + prev[k] + ' → ' + counts[k]).join(' · ') || 'no change';
+    const designGrew = ['map boxes', 'map nodes', 'open decisions'].some((k) => counts[k] > (prev[k] || 0));
+    if (!designGrew && prev.words && counts.words > prev.words * 7 / 6) warn('size: the page grew from ' + prev.words + ' to ' + counts.words + ' words while the design did not; an edit replaces, it does not pile up (SKILL.md › An edit round)');
+  }
+  // exact values: a port, an env var, a header name or an address is implementation detail unless the change
+  // is about that very value; a warning, so a plan whose subject is a header can still name it
+  const DETAIL = [
+    [/(?<![\d:])(?:\b[a-z][\w.-]*)?:\d{2,5}\b|\bports? \d{2,5}\b/i, 'a port number'],
+    [/\b[A-Z][A-Z0-9]+_[A-Z0-9_]{2,}\b/, 'an environment variable'],
+    [/\b(?:X|[A-Z][a-z]+)-[A-Z][a-z]+-[A-Z][a-z]+(?:-[A-Z][a-z]+)*\b/, 'an HTTP header name'],
+    [/\b\d{1,3}(?:\.\d{1,3}){3}(?:\/\d{1,2})?\b|\b[0-9a-f]{1,4}(?::[0-9a-f]{0,4}){2,}\/\d{1,3}\b/i, 'an IP address or range'],
+  ];
+  const DETAIL_OK = new RegExp('^(' + TODAY_PATH + '|blocks\\[\\d+\\]\\.open\\[\\d+\\]\\.context)|svg$|\\.calls$|view\\.text$|\\.example$|retired|\\.file$');
+  walk(P.blocks, 'blocks', (s, path) => {
+    if (DETAIL_OK.test(path)) return;
+    const text = String(s).replace(/<svg[\s\S]*?<\/svg>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&[a-z]+;/g, ' ');
+    for (const [re, what] of DETAIL) { const m = text.match(re); if (m) { warn('value: ' + what + ' ("' + m[0].trim() + '") at ' + path + '; name the concept, and keep the value for the implementation plan unless the change is about it'); break; } }
+  });
+}
+
 // ---- no code in the plan
-const TODAY = 'blocks\\[' + kinds.indexOf('today') + '\\]\\.items'; // the today block: evidence about the current code
+const TODAY = TODAY_PATH; // the today block: evidence about the current code
 const ALLOWED_CODE = new RegExp('^(' + TODAY + '|blocks\\[\\d+\\]\\.(cards\\[\\d+\\]\\.html|open\\[\\d+\\]\\.context))'); // data cards, decision context
 const ALLOWED_REF = new RegExp('^(' + TODAY + '|blocks\\[\\d+\\]\\.(open\\[\\d+\\]\\.context|settled))');
 walk(P.blocks, 'blocks', (s, path) => {
@@ -157,8 +203,11 @@ walk(P.blocks, 'blocks', (s, path) => {
 // ---- report
 for (const w of warnings) console.log('warn  ' + w);
 for (const e of errors) console.log('error ' + e);
+const { _delta, ...size } = counts;
+if (Object.keys(size).length) console.log('size  ' + Object.entries(size).map(([k, v]) => k + ' ' + v).join(' · ') + (_delta ? '\nsince last pack  ' + _delta : ''));
 console.log(errors.length + ' error(s), ' + warnings.length + ' warning(s)');
 if (errors.length || (strict && warnings.length)) process.exit(1);
+if (Object.keys(size).length) writeFileSync(sizeFile, JSON.stringify(size) + '\n'); // the next pack compares with this one
 
 // ---- inline each design reference
 for (const b of P.blocks) if (b.kind === 'design') for (const o of designFiles(b)) o.srcdoc = readFileSync(resolve(dirname(src), o.file), 'utf8');

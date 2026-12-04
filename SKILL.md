@@ -45,6 +45,9 @@ setup uses.
 - **Nuance lives in the zoom.** A rule or a limit that belongs to one layer is explained in that layer's
   zoom. Titles, one lead-in per block and the story steps are the only narrative text.
 - **The person owns every fork.** Recommend; never preselect, never lock on their behalf.
+- **It stays small, and does not grow by edits.** It names concepts, not values: ports, header names,
+  env vars and config keys go to the implementation plan. The pack reports the size and its change since
+  the last pack, and warns when the page grows while the design does not (`references/sections.md` › Size).
 
 ## Sections
 
@@ -99,13 +102,21 @@ one **page builder**:
   the retired terms, the output path, and this skill's directory; and the mockup files with their option
   labels only when the plan has a mockup. A plan with no mockup has no design block.
 - **It does** steps 2 to 5: reads `references/`, writes `plan.yaml`, packs, and fixes every lint error
-  itself until the pack reports 0 errors.
+  itself until the pack reports 0 errors. It never opens the page in a browser: opening is step 6, in the
+  main session.
 - **It returns** only the path to `plan.html`, the titles of the open decisions, the extras it left out,
-  the lint result, and at most 150 words, plus any question it cannot settle from what it received. Never
+  the lint result with the pack's `size` and `since last pack` lines, and at most 150 words, plus any question it cannot settle from what it received. Never
   the YAML or the HTML.
 - **The main session never opens** `plan.yaml` or `plan.html`. A Respond message is answered in chat
   first; then the main session sends the edit list to the page builder (the same one when the runtime can
   resume it, else a new one with the content file's path), which repacks and returns the same short report.
+- **An edit round is a replacement, not a pile.** The page grows only when the design grows. Each edit the
+  main session sends says what it replaces or removes; a pure addition names the part it goes in and fits
+  that part's budget, or names what it cuts. Discussion detail stays out of the edit: a port, a header
+  name, a config key or an edge case raised in chat goes into the implementation plan's notes, not the
+  page. A choice the person makes in chat enters the settled table only when it had a real alternative;
+  otherwise it rewrites the zoom it belongs to. A page that the pack says grew while the design did not is
+  cut back by the builder before it is returned.
 
 A runtime without subagents does steps 2 to 5 inline.
 
@@ -116,16 +127,20 @@ A runtime without subagents does steps 2 to 5 inline.
 3. **Sweep** for KISS, DRY and YAGNI before each publish: every custom mechanism, cache, probe, side table
    or classification needs a measured reason or goes. Then grep the page for every retired term.
 4. **Pack.** `node <skill dir>/runtime/pack.mjs plan.yaml` runs the lint (no code in the plan, STE words,
-   structure, retired terms) and writes `plan.html`, one self-contained file with the runtime inlined.
+   structure, retired terms; and warns on size, growth and exact values) and writes `plan.html`, one self-contained file with the runtime inlined.
 5. **Publish** the same packed `plan.html` to every target: opened from disk, served from a temp dir, hosted
    anywhere, or wrapped by a host such as the claude.ai Artifact tool. The hosted page or artifact tool of the
    setup is one target when available, republished to the same URL with a label per version. Never depend on
    a capability of that platform: the file alone must work. A host that serves the page can add two things:
    it takes the response at `_respond` beside the page, and the bar then sends it in one step; and a newer
    page at the same address reloads the open one. When a calling skill names the delivery, follow it.
-6. **Hand over** with one line, the open list, and the extras left out, so the person can ask for one.
+6. **Hand over** with the link (the URL, or the `file://` path), one line, the open list, and the extras
+   left out, so the person can ask for one. Open the page in the browser once, on the first publish only.
+   A republish writes the same path and never opens it again, which would stack a new tab each round: a
+   served page reloads itself within about 3 s; a page opened from disk cannot watch its file, so the
+   hand-over says to refresh the tab.
 7. **While the page is open:** answer every question in chat first; an updated page is not an answer.
-   Edit on request, or for a routine fix. Ask, with the structured question tool and with context and
+   Edit on request, or for a routine fix, as a replacement (see *An edit round*). Ask, with the structured question tool and with context and
    options, before adding a section or a mechanism. Recap after every publish: what changed, what is open.
 8. **The lock.** The page returns picked options, struck rows and comments as one markdown: sent to the
    agent where the host takes it, else copied from the Respond sheet and pasted in chat. A person can take
@@ -154,4 +169,6 @@ reopens a decision and the page goes back to the open state.
 Code in the plan · ledger wording · an invented platform mechanism · two vocabularies for one thing ·
 marks on a trace when all code is new · a constraint without its reason · a mechanism dropped without
 reading its code · mechanisms drawn beside the flow instead of in it · a tag that is not a badge · a
-section added without asking · an extra written because it can be filled · a second paragraph of narrative.
+section added without asking · an extra written because it can be filled · a second paragraph of narrative ·
+a page that grows with every edit round · a value (port, header, env var, address, config key) where a
+concept belongs · a settled row for a choice that had no alternative.

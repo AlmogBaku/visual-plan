@@ -17,7 +17,28 @@ it: a zoom note is not repeated as a settled decision, a scope line, or a risk.
 (the ACP method it calls, the limit its new code must obey). A neighbour the plan does not change, a term
 it does not add, and a behaviour that stays as it is all stay off the page.
 
+**Concepts, not values.** The page names what a part does ("an internal port that only the proxy uses",
+"the identity headers"), not the exact value or spelling: port numbers, environment variable names, header
+names, addresses, config keys and version pins belong to the implementation plan. A value stays on the page
+when the change is about that very value (a new header, a moved port), in the today block, and in the
+*known* facts of an open decision. The pack warns on the common forms.
+
 For each block: what it holds, and the mistake it exists to prevent.
+
+## Size
+
+A brief is read in a few minutes, or it is not read. The pack prints the page's size on every run (map
+boxes and nodes, open and settled decisions, extras, words outside the open decisions) and, beside it, what
+changed since the last good pack. It warns in two cases:
+
+- **Over the guide.** About 7 map boxes, 8 settled decisions and 2400 words fit most changes. A change
+  that spans several systems can need more; the guide is a prompt to check, not a gate.
+- **Growth the design does not explain.** The words grew by more than a sixth while the map and the open
+  decisions did not. This is the usual way a brief bloats: each round of discussion adds a little and
+  nothing comes out.
+
+The fix for either is never a longer page: merge two items, move the fact into the zoom that owns it, or
+cut the weakest item. A settled decision that only restates a design fact is the first to go.
 
 ## The story: always written, in this order
 
