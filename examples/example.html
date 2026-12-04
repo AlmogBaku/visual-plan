@@ -167,6 +167,12 @@ svg .nd:hover .zoom, svg .nd:focus-visible .zoom { opacity: 1; }
 .btn { font: 600 14.5px var(--body); border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 99px; padding: 8px 14px; cursor: pointer; }
 .btn:hover { border-color: var(--accent); color: var(--accent); } .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .btn.pri { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+/* the two actions of the bar differ in colour and icon: send is the accent, lock is the green of a kept decision */
+.bar .btn { white-space: nowrap; } .btn.send, #lock { color: var(--bg); } .btn.send { background: var(--accent); border-color: var(--accent); } #lock { background: var(--code); border-color: var(--code); }
+.btn.send:hover, #lock:hover { color: var(--bg); filter: brightness(1.12); }
+.btn.send::before, #lock::before { content: ''; display: inline-block; width: 1em; height: 1em; margin-right: 7px; vertical-align: -0.14em; background: currentColor; -webkit-mask: var(--ico) center / contain no-repeat; mask: var(--ico) center / contain no-repeat; }
+.btn.send { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M1 1.5 15 8 1 14.5 3.2 8z'/%3E%3C/svg%3E"); }
+#lock { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M4 7V5a4 4 0 0 1 8 0v2h1v8H3V7zm2 0h4V5a2 2 0 0 0-4 0z'/%3E%3C/svg%3E"); }
 .btn.ghost { border: 0; background: none; color: var(--muted); font-weight: 600; padding: 4px 8px; }
 
 /* machine */
@@ -258,6 +264,8 @@ details.fold[open] > summary { margin-bottom: 12px; }
 .step:hover i, .step:focus-visible i, .step.on i { opacity: 1; }
 @media (max-width: 700px) { .step { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
 @media (max-width: 640px) {
+  /* two buttons on one row: with a lock button nothing is open, so the state line goes */
+  .bar { gap: 8px; padding-left: 10px; padding-right: 10px; } .bar .btn { padding: 8px 11px; font-size: 13.5px; } .bar:has(#lock) .state { display: none; }
   /* a phone shows the mockup at the full width of the screen: the card bleeds to the edges, one toolbar row */
   /* a diagram fits the width, with box titles only, until the person enlarges it */
   .fitbtn { display: block; margin: 10px 12px 0 auto; font: 600 12.5px var(--body); color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 99px; padding: 5px 12px; cursor: pointer; }
@@ -728,7 +736,7 @@ window.PLAN = {"title":"Send Later in PostBox","status":{"badge":"open","text":"
     if (/^https?:$/.test(location.protocol) && window.fetch) {
       fetch('_respond', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
         if (!j || j.listening == null) return;
-        respondBtn.textContent = 'Send to the agent'; respondBtn.classList.add('pri');
+        respondBtn.textContent = 'Send to the agent'; respondBtn.classList.add('send');
         respondBtn.onclick = function () { send(false); };
         // a lock starts the work, so it takes a second tap, within 4 s: long enough to read the label, short enough that a stray tap later does not lock
         if (lockBtn) lockBtn.onclick = function () {

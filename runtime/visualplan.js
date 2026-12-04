@@ -428,7 +428,7 @@
     if (/^https?:$/.test(location.protocol) && window.fetch) {
       fetch('_respond', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
         if (!j || j.listening == null) return;
-        respondBtn.textContent = 'Send to the agent'; respondBtn.classList.add('pri');
+        respondBtn.textContent = 'Send to the agent'; respondBtn.classList.add('send');
         respondBtn.onclick = function () { send(false); };
         // a lock starts the work, so it takes a second tap, within 4 s: long enough to read the label, short enough that a stray tap later does not lock
         if (lockBtn) lockBtn.onclick = function () {
