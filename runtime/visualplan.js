@@ -351,6 +351,15 @@
     var sent = document.getElementById('sent'); if (sent) sent.textContent = '';
     var left = openDecs.filter(function (d) { return store.picks[d.id] == null; }).length, c = countComments(), s = Object.keys(store.struck).filter(function (k) { return store.struck[k]; }).length;
     bar.querySelector('.state').textContent = (openDecs.length ? (left ? left + ' of ' + openDecs.length + ' decision' + (openDecs.length > 1 ? 's' : '') + ' to answer' : 'all decisions answered') : (decBlock ? 'no open decision' : 'comments only')) + (c ? ' · ' + c + ' comment' + (c > 1 ? 's' : '') : '') + (s ? ' · ' + s + ' struck' : '');
+    // One action leads. With nothing open and nothing written, the page can only be locked. Once the person
+    // writes a comment or strikes a row, sending that is the main action and the lock steps back.
+    var lk = document.getElementById('lock');
+    if (lk) {
+      var fb = c + s > 0;
+      document.getElementById('respond').hidden = !fb; lk.classList.toggle('quiet', fb);
+      lk.setAttribute('data-label', fb ? 'Lock with comments' : 'Lock this design');
+      if (!lk.getAttribute('data-arm')) lk.textContent = lk.getAttribute('data-label');
+    }
   }
   function responseMarkdown(lock) {
     var out = ['# Re: ' + P.title, ''];
@@ -428,13 +437,13 @@
     if (/^https?:$/.test(location.protocol) && window.fetch) {
       fetch('_respond', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
         if (!j || j.listening == null) return;
-        respondBtn.textContent = 'Send to the agent'; respondBtn.classList.add('send');
+        respondBtn.textContent = lockBtn ? 'Send comments' : 'Send to the agent'; respondBtn.classList.add('send');
         respondBtn.onclick = function () { send(false); };
         // a lock starts the work, so it takes a second tap, within 4 s: long enough to read the label, short enough that a stray tap later does not lock
         if (lockBtn) lockBtn.onclick = function () {
-          if (lockBtn.getAttribute('data-arm')) { lockBtn.removeAttribute('data-arm'); lockBtn.textContent = 'Lock this design'; return send(true); }
+          if (lockBtn.getAttribute('data-arm')) { lockBtn.removeAttribute('data-arm'); lockBtn.textContent = lockBtn.getAttribute('data-label'); return send(true); }
           lockBtn.setAttribute('data-arm', '1'); lockBtn.textContent = 'Tap again to lock';
-          clearTimeout(armTimer); armTimer = setTimeout(function () { lockBtn.removeAttribute('data-arm'); lockBtn.textContent = 'Lock this design'; }, 4000);
+          clearTimeout(armTimer); armTimer = setTimeout(function () { lockBtn.removeAttribute('data-arm'); lockBtn.textContent = lockBtn.getAttribute('data-label'); }, 4000);
         };
       }).catch(function () {});
       var loaded = Date.parse(document.lastModified);
