@@ -13,7 +13,7 @@ setup uses.
 <this skill's directory>/
   references/sections.md        ← the section contract: the story, the extras and their tests, what no block holds
   references/words.md           ← the writing rules (STE) and the badge vocabulary
-  references/nodes.md           ← the node tree: views, depth, the Respond sheet, how to author the data
+  references/nodes.md           ← the node tree: views, depth, the response, how to author the data
   runtime/visualplan.css  visualplan.js   ← one runtime; the pack inlines them
   runtime/pack.mjs              ← lint + compose → one self-contained HTML file
   runtime/vendor/js-yaml.js     ← the YAML parser (MIT), so the pack needs only node
@@ -107,7 +107,7 @@ one **page builder**:
 - **It returns** only the path to `plan.html`, the titles of the open decisions, the extras it left out,
   the lint result with the pack's `size` and `since last pack` lines, and at most 150 words, plus any question it cannot settle from what it received. Never
   the YAML or the HTML.
-- **The main session never opens** `plan.yaml` or `plan.html`. A Respond message is answered in chat
+- **The main session never opens** `plan.yaml` or `plan.html`. A response from the page is answered in chat
   first; then the main session sends the edit list to the page builder (the same one when the runtime can
   resume it, else a new one with the content file's path), which repacks and returns the same short report.
 - **An edit round is a replacement, not a pile.** The page grows only when the design grows. Each edit the
@@ -140,7 +140,7 @@ A runtime without subagents does steps 2 to 5 inline.
    options, before adding a section or a mechanism. Recap after every publish: what changed, what is open.
 8. **The lock.** The page returns picked options, struck rows and comments as one markdown, which
    reaches you from the page or pasted in chat. A person can take
-   an answer back before the lock. The lock button appears only when no decision is open. At the lock,
+   an answer back before the lock. The Approve button, which sends the lock, appears only when no decision is open and the person has written nothing. At the lock,
    save the final HTML where the calling skill says, or else beside the plan or the decision record in the
    repository, and hand over to the implementation-plan step.
 
@@ -153,9 +153,9 @@ A visual plan has two states, and the first is the one that matters.
   line each, the recommendation first and badged, none preselected, each option opening its panel (How,
   Gains, Costs, Effort / risk, Reversible). The status badge counts the open decisions. This is how the
   person wants to be asked: never "A or B?", always the context and the trade-off of each option, on
-  the page and in chat alike. The Respond sheet has no Lock button in this state.
+  the page and in chat alike. The page has no Approve button in this state.
 - **Locked.** No decision is open. Every decision is in the settled table with what it follows from and
-  what was considered. The status badge says locked and the date. The Lock button appears only here.
+  what was considered. The status badge says locked and the date. The Approve button appears only here.
 
 A plan moves from open to locked by answers, never by the agent's choice. A change after the lock
 reopens a decision and the page goes back to the open state.

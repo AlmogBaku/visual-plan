@@ -28,7 +28,7 @@ the lock, as a separate document.
 
 - **Zoomable map of the target design.** One overview diagram; click a box to zoom in (map → zoom → detail), with input, inside, output, and one real example at each level.
 - **Only your decisions, as controls.** Each open decision has its context, one-line options with the recommendation first, and a panel per option (how, gains, costs, effort, reversible). Nothing is preselected.
-- **Respond and Lock.** One button returns every pick, struck row, and comment as a single markdown message. The Lock button appears only when no decision is open.
+- **Send and Approve.** One button returns every pick, struck row, and comment as a single markdown message. The Approve button appears only when no decision is open and nothing is written.
 - **Plain words, linted.** Prose follows ASD-STE100 Simplified Technical English, and the pack checks it, along with "no code in the plan", retired terms; it also reports the page's size and its change since the last pack, and warns when the page grows while the design does not, so a brief does not bloat across edit rounds.
 - **Built in a subagent.** The page builder writes, packs, and lints the page in its own context and returns only a path and the open decisions, so your main session stays clean.
 - **One file.** The output is one self-contained `plan.html`: no build, no framework, nothing fetched to show it. It works wherever it is opened.
@@ -66,7 +66,7 @@ The agent reads the code the change touches and settles what the page will say. 
 page builder) writes `plan.yaml`, packs it, and fixes every lint error, and hands back only the path and
 the list of open decisions. The YAML, the HTML, and the lint rounds never enter your main session's
 context. You pick options and leave comments on the page, then send them to the agent from the
-page, or press **Respond** and paste the markdown into the chat; the agent answers there first, then updates the page. When
+page, or copy them from the page and paste the markdown into the chat; the agent answers there first, then updates the page. When
 nothing is open, you lock it, and only then does the implementation plan get written.
 
 > [!NOTE]
@@ -103,7 +103,7 @@ Every block has a title that says its point, so the titles alone tell the design
 when a test is true for the plan, and then folded to one line: terms, traces, constraints, data models,
 risks and behaviour changes, reused parts. A design reference, a working mockup with one tab for each option, stays open.
 
-A page has two states. **Open**: one or more decisions wait for you, and the Respond sheet has no Lock.
+A page has two states. **Open**: one or more decisions wait for you, and the page has no Approve button.
 **Locked**: every decision is settled and dated. A plan moves from open to locked by your answers, never
 by the agent's choice, and a change after the lock reopens it.
 

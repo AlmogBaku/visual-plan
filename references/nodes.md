@@ -1,6 +1,6 @@
 # The plan data
 
-Contents: the top-level fields, *Blocks*, *Nodes*, *The Respond sheet*.
+Contents: the top-level fields, *Blocks*, *Nodes*, *The response*.
 
 The page is data. The author writes one content file, `plan.yaml`. The pack converts it to JSON, composes
 it with the runtime into one self-contained `plan.html`, and lints it on the way. The author never writes
@@ -150,11 +150,12 @@ Views:
 
 A node without `in`/`out` renders as a plain detail (title, one, view, notes, example).
 
-## The Respond sheet
+## The response
 
-The runtime adds a Respond button. The sheet lists every open decision with its current pick, every
-comment the reader typed (each block and node has a comment control), every struck call row, and, when
-no decision is open, a Lock button. "Copy response" copies one markdown block:
+The runtime adds a bar with a status line and one action: it sends the answers while decisions are
+open, sends the comments when the reader wrote some, and approves the design when nothing is open and
+nothing is written. An approval asks once before it goes. The response is one markdown block: every open
+decision with its pick, every comment (each block and node has a comment control), every struck call row:
 
 ```
 # Re: <title>

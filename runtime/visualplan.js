@@ -346,21 +346,41 @@
   }
   /* ---------- respond ---------- */
   function countComments() { return Object.keys(store.comments).filter(function (k) { return store.comments[k]; }).length; }
+  // The bar answers one question: what does the person do next? It shows where they are, and the one
+  // action that fits. `sends` is true when the page can send the response itself; else the action copies it.
+  var barState = { sends: false, confirming: false };
+  function plural(n, w) { return n + ' ' + w + (n > 1 ? 's' : ''); }
   function updateBar() {
     var bar = document.getElementById('bar'); if (!bar) return;
-    var sent = document.getElementById('sent'); if (sent) sent.textContent = '';
-    var left = openDecs.filter(function (d) { return store.picks[d.id] == null; }).length, c = countComments(), s = Object.keys(store.struck).filter(function (k) { return store.struck[k]; }).length;
-    bar.querySelector('.state').textContent = (openDecs.length ? (left ? left + ' of ' + openDecs.length + ' decision' + (openDecs.length > 1 ? 's' : '') + ' to answer' : 'all decisions answered') : (decBlock ? 'no open decision' : 'comments only')) + (c ? ' · ' + c + ' comment' + (c > 1 ? 's' : '') : '') + (s ? ' · ' + s + ' struck' : '');
-    // One action leads. With nothing open and nothing written, the page can only be locked. Once the person
-    // writes a comment or strikes a row, sending that is the main action and the lock steps back.
-    var lk = document.getElementById('lock');
-    if (lk) {
-      var fb = c + s > 0;
-      document.getElementById('respond').hidden = !fb; lk.classList.toggle('quiet', fb);
-      lk.setAttribute('data-label', fb ? 'Lock with comments' : 'Lock this design');
-      if (!lk.getAttribute('data-arm')) lk.textContent = lk.getAttribute('data-label');
+    var sent = document.getElementById('sent'); sent.textContent = ''; sent.className = 'sent';
+    var n = openDecs.length, open = openDecs.filter(function (d) { return store.picks[d.id] == null; }), left = open.length;
+    var c = countComments(), k = Object.keys(store.struck).filter(function (x) { return store.struck[x]; }).length;
+    var notes = [c ? plural(c, 'comment') : '', k ? plural(k, 'struck row') : ''].filter(Boolean).join(' and ');
+    var written = c + k + (n - left) > 0, verb = barState.sends ? 'Send' : 'Copy', st, acts;
+    if (barState.confirming) {
+      st = 'Approve this design? ' + (notes ? 'The agent applies your ' + notes + ', then starts the work.' : 'The agent starts the work.');
+      acts = [['cancel', 'Cancel', ''], ['confirm', 'Approve', 'ok']];
+    } else if (left) {
+      st = left + ' of ' + plural(n, 'decision') + ' to answer' + (notes ? ' · ' + notes : '') + ' · <a href="#d-' + esc(open[0].id) + '">go to the next</a>';
+      acts = [['send', verb + ' answers', written ? '' : 'off']];
+    } else if (n) {
+      st = (n > 1 ? 'All ' + n + ' decisions answered' : 'The decision is answered') + (notes ? ' · ' + notes : '');
+      acts = [['send', verb + ' answers', 'send']];
+    } else if (notes) {
+      st = notes.charAt(0).toUpperCase() + notes.slice(1) + ' to send';
+      acts = [['send', verb + ' comments', 'send']];
+    } else if (decBlock) {
+      st = 'Every decision is settled';
+      acts = [['approve', 'Approve design', 'ok']];
+    } else {
+      st = 'Comment on any part';
+      acts = [['send', verb + ' comments', 'off']];
     }
+    bar.classList.toggle('confirm', barState.confirming);
+    bar.querySelector('.state').innerHTML = st;
+    bar.querySelector('.acts').innerHTML = acts.map(function (x) { return '<button type="button" class="btn ' + (x[2] === 'off' ? '' : x[2]) + '" data-act="' + x[0] + '"' + (x[2] === 'off' ? ' disabled' : '') + '>' + x[1] + '</button>'; }).join('');
   }
+
   function responseMarkdown(lock) {
     var out = ['# Re: ' + P.title, ''];
     if (openDecs.length) {
@@ -410,41 +430,40 @@
     if (P.blocks.length > 4) h += '<nav class="toc" aria-label="Sections">' + P.blocks.map(function (b, i) { var id = b.id || b.kind + (b.kind === 'section' ? i : ''); var label = b.title && b.kind === 'section' ? b.title : (TOC_TITLES[b.kind] || b.title || b.kind); if (b.kind === 'decisions' && openDecs.length) label += ' · ' + openDecs.length + ' open'; return '<a href="#' + esc(id) + '">' + esc(label) + '</a>'; }).join('') + '</nav>';
     h += P.blocks.map(renderBlock).join('');
     h += '</div>';
-    h += '<div class="bar" id="bar"><span class="state"></span><span class="sent" id="sent" role="status"></span><button type="button" class="btn" id="respond">Respond</button>' + (openDecs.length || !decBlock ? '' : '<button type="button" class="btn pri" id="lock">Lock this design</button>') + '</div>';
+    h += '<div class="bar" id="bar"><span class="state"></span><span class="sent" id="sent" role="status"></span><span class="acts"></span></div>';
     h += '<div class="sheet" id="sheet"><div class="pane"><h2>Your response</h2><p class="sub">Copy this text and paste it in the chat. Your answers and struck rows are decisions; your comments are feedback.</p><textarea readonly aria-label="Your response, as text to paste in the chat"></textarea><div class="row"><button type="button" class="btn pri" id="copy">Copy response</button><button type="button" class="btn" id="close">Close</button><span class="sub" id="copied"></span></div></div></div>';
     document.body.innerHTML = h;
     renderMap(); bindStory();
     bindComments(document); bindCalls(document); bindDecisions(document); bindGo(document);
-    document.getElementById('respond').onclick = function () { openSheet(false); };
-    var lockBtn = document.getElementById('lock'); if (lockBtn) lockBtn.onclick = function () { openSheet(true); };
     document.getElementById('copy').onclick = function () {
       var ta = document.querySelector('#sheet textarea'); ta.select();
       var done = function () { document.getElementById('copied').textContent = 'copied'; };
       if (navigator.clipboard) navigator.clipboard.writeText(ta.value).then(done, function () { document.execCommand('copy'); done(); }); else { document.execCommand('copy'); done(); }
     };
     document.getElementById('close').onclick = function () { document.getElementById('sheet').classList.remove('show'); if (stale) location.reload(); };
-    // A host that serves the page can take the response at `_respond` beside it, and can publish a newer page
-    // at the same address. Then the bar sends the response in one tap, and the sheet is only the fallback.
-    // With no such host the page is a file: the person copies the response from the sheet.
-    var stale = false, armTimer, respondBtn = document.getElementById('respond'), note = document.getElementById('sent');
+    // A page that is served can send the response itself, and reloads when a newer page takes its place.
+    // A page opened as a file cannot: its action copies the response, for the person to paste in the chat.
+    var stale = false, note = document.getElementById('sent'), bar = document.getElementById('bar');
     function send(lock) {
-      note.textContent = 'sending…';
+      note.textContent = 'Sending…';
       fetch('_respond', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: responseMarkdown(lock) }).then(function (r) { return r.ok ? r.json() : Promise.reject(); }).then(function (j) {
-        // The host keeps the response until the agent reads it, so an agent that is at work is not a failure.
-        note.classList.toggle('locked', !!lock); note.textContent = (lock ? 'Locked. ' : 'Sent. ') + (j.listening ? 'The agent has it.' : 'The agent reads it when it is free.');
+        // The response is kept until the agent reads it, so an agent that is at work is not a failure.
+        note.classList.toggle('locked', !!lock); note.textContent = (lock ? 'Approved. ' : 'Sent. ') + (j.listening ? 'The agent has it.' : 'The agent reads it when it is free.');
       }).catch(function () { note.textContent = ''; openSheet(lock); document.getElementById('copied').textContent = 'Could not send. Copy this and paste it in the chat.'; });
     }
+    function confirmApprove(on) { barState.confirming = on; updateBar(); bar.querySelector(on ? '[data-act="confirm"]' : '[data-act="approve"]').focus(); }
+    bar.addEventListener('click', function (e) {
+      var act = e.target.getAttribute && e.target.getAttribute('data-act'); if (!act) return;
+      if (act === 'send') { if (barState.sends) send(false); else openSheet(false); }
+      // an approval starts the work, so the bar asks once before it sends
+      else if (act === 'approve') { if (barState.sends) confirmApprove(true); else openSheet(true); }
+      else if (act === 'cancel') confirmApprove(false);
+      else if (act === 'confirm') { barState.confirming = false; updateBar(); send(true); }
+    });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && barState.confirming) confirmApprove(false); });
     if (/^https?:$/.test(location.protocol) && window.fetch) {
       fetch('_respond', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-        if (!j || j.listening == null) return;
-        respondBtn.textContent = lockBtn ? 'Send comments' : 'Send to the agent'; respondBtn.classList.add('send');
-        respondBtn.onclick = function () { send(false); };
-        // a lock starts the work, so it takes a second tap, within 4 s: long enough to read the label, short enough that a stray tap later does not lock
-        if (lockBtn) lockBtn.onclick = function () {
-          if (lockBtn.getAttribute('data-arm')) { lockBtn.removeAttribute('data-arm'); lockBtn.textContent = lockBtn.getAttribute('data-label'); return send(true); }
-          lockBtn.setAttribute('data-arm', '1'); lockBtn.textContent = 'Tap again to lock';
-          clearTimeout(armTimer); armTimer = setTimeout(function () { lockBtn.removeAttribute('data-arm'); lockBtn.textContent = lockBtn.getAttribute('data-label'); }, 4000);
-        };
+        if (j && j.listening != null) { barState.sends = true; updateBar(); }
       }).catch(function () {});
       var loaded = Date.parse(document.lastModified);
       setInterval(function () {
