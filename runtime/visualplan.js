@@ -62,7 +62,7 @@
         break;
       case 'constraints':
         h += '<div class="tblwrap"><table class="deftable"><tr><th style="width:34%">Constraint</th><th style="width:20%">Applied by</th><th>Keep, or flag</th><th class="ccol"></th></tr>' +
-             b.rows.map(function (r, k) { return '<tr><td data-l="Constraint">' + nl(r.value) + '</td><td data-l="Applied by">' + nl(r.by) + '</td><td data-l="Keep, or flag">' + (r.badge ? tag(r.badge) : '') + nl(r.text) + '</td><td class="ccol">' + commentBtn(id + '/row/' + k, strip(r.value)) + '</td></tr>'; }).join('') + '</table></div>';
+             b.rows.map(function (r, k) { return '<tr><td>' + nl(r.value) + '</td><td>' + nl(r.by) + '</td><td>' + (r.badge ? tag(r.badge) : '') + nl(r.text) + '</td><td class="ccol">' + commentBtn(id + '/row/' + k, strip(r.value)) + '</td></tr>'; }).join('') + '</table></div>';
         break;
       case 'data':
         h += '<div class="grid2">' + b.cards.map(function (c, j) { return card(id + '/' + j, '<h3>' + (c.badge ? tag(c.badge) : '') + c.title + '</h3>' + nl(c.html), strip(c.title)); }).join('') + '</div>';
@@ -77,7 +77,7 @@
         h += (b.inside && b.inside.length ? '<div class="grid2">' + card(id + '/in', '<h3>Also in this plan</h3>' + list(b.inside), 'Also in this plan') + card(id + '/out', '<h3>Not in this plan</h3>' + list(b.outside), 'Not in this plan') + '</div>' : card(id + '/out', '<h3>Not in this plan</h3>' + list(b.outside), 'Not in this plan'));
         break;
       case 'design':
-        var dopts = b.options || [{ label: b.file, srcdoc: b.srcdoc }];
+        var dopts = b.options && b.options.length ? b.options : [{ label: b.file, srcdoc: b.srcdoc }];
         h += card(id, '<div class="dbar">' + (dopts.length > 1 ? '<div class="seg" data-seg="opt">' + dopts.map(function (o, k) { return '<button type="button" aria-pressed="' + (k === 0) + '" data-k="' + k + '">' + esc(o.label) + '</button>'; }).join('') + '</div>' : '<h3>' + esc(dopts[0].label || '') + '</h3>') +
              '<div class="seg" data-seg="w">' + [['390px', 'Phone'], ['820px', 'Tablet'], ['', 'Full']].map(function (w) { return '<button type="button" aria-pressed="' + (w[0] === '') + '" data-w="' + w[0] + '">' + w[1] + '</button>'; }).join('') + '</div><button type="button" class="dfull">Full size</button></div>' +
              '<div class="dwrap" data-b="' + i + '"><iframe class="design" sandbox="allow-scripts allow-forms allow-modals" title="' + esc(b.title || 'Design reference') + '" srcdoc="' + esc(dopts[0].srcdoc || '') + '"></iframe></div>', 'Design reference'); break;
@@ -115,7 +115,7 @@
     var h = '';
     if (b.settled && b.settled.length) {
       h += '<details class="fold"><summary><h3 class="openhead">' + tag('settled') + b.settled.length + ' decisions taken</h3><span class="sum">what each follows from, and what was considered</span></summary><div class="tblwrap"><table class="deftable"><tr><th style="width:38%">Decision</th><th style="width:26%">Follows from</th><th>Considered</th><th class="ccol"></th></tr>' +
-           b.settled.map(function (r, k) { return '<tr><td data-l="Decision">' + nl(r.decision) + '</td><td data-l="Follows from">' + nl(r.from) + '</td><td data-l="Considered">' + (nl(r.considered) || '—') + '</td><td class="ccol">' + commentBtn(id + '/settled/' + k, strip(r.decision).slice(0, 60)) + '</td></tr>'; }).join('') + '</table></div></details>';
+           b.settled.map(function (r, k) { return '<tr><td>' + nl(r.decision) + '</td><td>' + nl(r.from) + '</td><td>' + (nl(r.considered) || '—') + '</td><td class="ccol">' + commentBtn(id + '/settled/' + k, strip(r.decision).slice(0, 60)) + '</td></tr>'; }).join('') + '</table></div></details>';
     }
     if (b.open && b.open.length) {
       h += '<h3 class="openhead">Open decisions · ' + b.open.length + '</h3><p class="sub">Click an option to see its details. Press <b>Choose</b> to answer. The first option is the recommendation.</p>';
@@ -172,7 +172,7 @@
     return h;
   }
   function tableHtml(view) {
-    return '<div class="tblwrap"><table class="deftable"><tr>' + view.columns.map(function (c) { return '<th>' + c + '</th>'; }).join('') + '</tr>' + view.rows.map(function (r) { return '<tr>' + r.map(function (c, k) { return '<td data-l="' + esc(strip(view.columns[k] || '')) + '">' + nl(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table></div>';
+    return '<div class="tblwrap"><table class="deftable"><tr>' + view.columns.map(function (c) { return '<th>' + c + '</th>'; }).join('') + '</tr>' + view.rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + nl(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table></div>';
   }
   function fitTitle(title, w, h) {
     var words = String(title).replace(/ ([·:—-])(?= |$)/g, '\u00a0$1').split(/ +/), best = { lines: [title], size: Math.min(w * 0.88 / (title.length * 0.6), h * 0.46) };
@@ -332,6 +332,16 @@
     });
   }
 
+  // Each cell takes its column name from the header row of its table, so a phone can stack the cells.
+  function labelTables() {
+    document.querySelectorAll('.deftable:not([data-lb])').forEach(function (t) {
+      t.setAttribute('data-lb', '');
+      var rows = t.querySelectorAll('tr'), heads = rows.length ? rows[0].querySelectorAll('th') : [];
+      if (!heads.length) return;
+      t.classList.add('stack');
+      for (var r = 1; r < rows.length; r++) rows[r].querySelectorAll('td').forEach(function (td, k) { var l = heads[k] ? heads[k].textContent.trim() : ''; if (l) td.setAttribute('data-l', l); });
+    });
+  }
   /* ---------- respond ---------- */
   function countComments() { return Object.keys(store.comments).filter(function (k) { return store.comments[k]; }).length; }
   function updateBar() {
@@ -401,6 +411,7 @@
       var done = function () { document.getElementById('copied').textContent = 'copied'; };
       if (navigator.clipboard) navigator.clipboard.writeText(ta.value).then(done, function () { document.execCommand('copy'); done(); }); else { document.execCommand('copy'); done(); }
     };
+    labelTables(); new MutationObserver(labelTables).observe(document.body, { childList: true, subtree: true });
     // on a phone a diagram fits the width; this button changes it to the full size, which scrolls sideways
     document.addEventListener('click', function (e) {
       var t = e.target.closest ? e.target.closest('.fitbtn') : null; if (!t) return;

@@ -96,7 +96,7 @@ one **page builder**:
 - **It receives** the brief's content, not a draft page: the opening, what is true when the change is
   done, today's parts it replaces (with file references), the design parts and how they connect, one real
   case to follow, the decisions (settled, and open with their options and the recommendation), the scope,
-  the retired terms, the output path, and this skill's directory.
+  the retired terms, the mockup files with their option labels, the output path, and this skill's directory.
 - **It does** steps 2 to 5: reads `references/`, writes `plan.yaml`, packs, and fixes every lint error
   itself until the pack reports 0 errors.
 - **It returns** only the path to `plan.html`, the titles of the open decisions, the extras it left out,

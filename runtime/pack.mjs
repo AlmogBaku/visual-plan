@@ -62,7 +62,7 @@ for (const k of CORE) {
 if (!P.title || P.title.split(/\s+/).length > 8) warn('title: 3 to 7 words');
 // A design block names the mockup beside the plan as `file`, or one `{ label, file }` per option; the pack
 // inlines each after the lint, so the mockup's own markup and script never meet the plan's word and code rules.
-const designFiles = (b) => b.options || [b];
+const designFiles = (b) => (b.options && b.options.length ? b.options : [b]);
 for (const b of P.blocks.filter((x) => x.kind === 'design')) for (const o of designFiles(b)) {
   if (!o.file) err('design: needs a file, the mockup beside the plan' + (b.options ? ', in each option' : ''));
   else if (!existsSync(resolve(dirname(src), o.file))) err('design: file not found: ' + o.file);

@@ -507,7 +507,7 @@ blocks:
             effort: None.
             reversible: Yes, a retry can be added later.
     title: Three decisions are yours
-    sub: The design above holds for each answer. The answers set one limit and one branch in the worker.
+    sub: The design above holds for each answer. The answers set the place of the time picker, one limit, and one branch in the worker.
   - kind: constraints
     sub: The settings the design takes from the send path that exists, and the ones it adds.
     rows:

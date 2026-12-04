@@ -254,17 +254,17 @@ details.fold[open] > summary { margin-bottom: 12px; }
   /* a diagram fits the width, with box titles only, until the person enlarges it */
   .fitbtn { display: block; margin: 10px 12px 0 auto; font: 600 12.5px var(--body); color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 99px; padding: 5px 12px; cursor: pointer; }
   .stage:has(> #overview:not([hidden])) { margin: 0 -18px; border-radius: 0; border-left: 0; border-right: 0; }
-  .ov:not(.big) svg, .diag:not(.big) svg { min-width: 0; }
-  .ov:not(.big)::after, .diag:not(.big)::after { display: none; }
-  .ov:not(.big) .nd .t, .diag:not(.big) .nd .t, .ov:not(.big) .nd .m, .diag:not(.big) .nd .m, .ov:not(.big) .nd .zoom, .diag:not(.big) .nd .zoom { display: none; }
-  .ov:not(.big) .nd .tf, .diag:not(.big) .nd .tf { display: block; }
+  .fitbtn + .ov:not(.big) svg, .fitbtn + .diag:not(.big) svg { min-width: 0; }
+  .fitbtn + .ov:not(.big)::after, .fitbtn + .diag:not(.big)::after { display: none; }
+  .fitbtn + :not(.big) .nd:has(.tf) .t, .fitbtn + :not(.big) .nd:has(.tf) .m, .fitbtn + :not(.big) .nd:has(.tf) .zoom { display: none; }
+  .fitbtn + :not(.big) .nd .tf { display: block; }
   /* a table becomes one block for each row, each cell under its column name */
-  .deftable, .deftable tbody, .deftable tr, .deftable td { display: block; }
-  .deftable tr:first-child { display: none; }
-  .deftable tr { position: relative; padding: 12px 14px; border-bottom: 1px solid var(--line); } .deftable tr:last-child { border-bottom: 0; }
-  .deftable td { border: 0; padding: 0 0 8px; } .deftable td:nth-last-child(-n+1) { padding-bottom: 0; }
-  .deftable td[data-l]::before { content: attr(data-l); display: block; font: 600 10.5px var(--mono); letter-spacing: .07em; text-transform: uppercase; color: var(--muted); margin-bottom: 1px; }
-  .deftable td.ccol { position: absolute; top: 8px; right: 8px; width: auto; padding: 0; }
+  .deftable.stack, .deftable.stack tbody, .deftable.stack tr, .deftable.stack td { display: block; }
+  .deftable.stack tr:first-child { display: none; }
+  .deftable.stack tr { position: relative; padding: 12px 14px; border-bottom: 1px solid var(--line); } .deftable.stack tr:last-child { border-bottom: 0; }
+  .deftable.stack td { border: 0; padding: 0 0 8px; } .deftable.stack td:last-child { padding-bottom: 0; }
+  .deftable.stack td[data-l]::before { content: attr(data-l); display: block; font: 600 10.5px var(--mono); letter-spacing: .07em; text-transform: uppercase; color: var(--muted); margin-bottom: 1px; }
+  .deftable.stack td.ccol { position: absolute; top: 8px; right: 8px; width: auto; padding: 0; }
   /* the fold marker stays beside the title; the summary goes under it */
   details.fold > summary { display: grid; grid-template-columns: 12px minmax(0, 1fr); gap: 2px 12px; }
   details.fold > summary .sum { grid-column: 2; }
