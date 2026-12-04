@@ -264,7 +264,7 @@ details.fold[open] > summary { margin-bottom: 12px; }
   .fitbtn + :not(.big) .nd .tf { display: block; }
   /* a table becomes one block for each row, each cell under its column name */
   .deftable.stack, .deftable.stack tbody, .deftable.stack tr, .deftable.stack td { display: block; }
-  .deftable.stack tr:first-child { display: none; }
+  .deftable.stack tr:has(> th) { display: none; }
   .deftable.stack tr { position: relative; padding: 12px 14px; border-bottom: 1px solid var(--line); } .deftable.stack tr:last-child { border-bottom: 0; }
   .deftable.stack td { border: 0; padding: 0 0 8px; } .deftable.stack td:last-child { padding-bottom: 0; }
   .deftable.stack td[data-l]::before { content: attr(data-l); display: block; font: 600 10.5px var(--mono); letter-spacing: .07em; text-transform: uppercase; color: var(--muted); margin-bottom: 1px; }

@@ -51,8 +51,8 @@ references, who is affected), then its options one line each, recommended first 
 preselected, each option opening a panel with How · Gains · Costs · Effort / risk · Reversible. Open
 questions and open decisions are one list. (b) the settled table, folded: only the decisions that had a
 real alternative: decision · follows from · considered (the library, SDK or pattern adopted or rejected).
-A design fact with no alternative is a zoom note. A closed decision moves into the settled table with its reason. The lock is offered only
-when the open list is empty.
+A design fact with no alternative is a zoom note. A closed decision moves into the settled table with its
+reason. The lock is offered only when the open list is empty.
 Prevents: a decision taken on the person's behalf, a fork hidden in prose, a question outside the list.
 
 ### scope
