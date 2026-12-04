@@ -28,7 +28,7 @@ the lock, as a separate document.
 
 - **Zoomable map of the target design.** One overview diagram; click a box to zoom in (map → zoom → detail), with input, inside, output, and one real example at each level.
 - **Only your decisions, as controls.** Each open decision has its context, one-line options with the recommendation first, and a panel per option (how, gains, costs, effort, reversible). Nothing is preselected.
-- **Send and Approve.** One button returns every pick, struck row, and comment as a single markdown message. The Approve button appears only when no decision is open and nothing is written.
+- **Send and Lock.** One button returns every pick, struck row, and comment as a single markdown message. The Lock button appears only when no decision is open and nothing is written.
 - **Plain words, linted.** Prose follows ASD-STE100 Simplified Technical English, and the pack checks it, along with "no code in the plan", retired terms; it also reports the page's size and its change since the last pack, and warns when the page grows while the design does not, so a brief does not bloat across edit rounds.
 - **Built in a subagent.** The page builder writes, packs, and lints the page in its own context and returns only a path and the open decisions, so your main session stays clean.
 - **One file.** The output is one self-contained `plan.html`: no build, no framework, nothing fetched to show it. It works wherever it is opened.
@@ -103,7 +103,7 @@ Every block has a title that says its point, so the titles alone tell the design
 when a test is true for the plan, and then folded to one line: terms, traces, constraints, data models,
 risks and behaviour changes, reused parts. A design reference, a working mockup with one tab for each option, stays open.
 
-A page has two states. **Open**: one or more decisions wait for you, and the page has no Approve button.
+A page has two states. **Open**: one or more decisions wait for you, and the page has no Lock button.
 **Locked**: every decision is settled and dated. A plan moves from open to locked by your answers, never
 by the agent's choice, and a change after the lock reopens it.
 

@@ -358,8 +358,8 @@
     var notes = [c ? plural(c, 'comment') : '', k ? plural(k, 'struck row') : ''].filter(Boolean).join(' and ');
     var written = c + k + (n - left) > 0, verb = barState.sends ? 'Send' : 'Copy', st, acts;
     if (barState.confirming) {
-      st = 'Approve this design? ' + (notes ? 'The agent applies your ' + notes + ', then starts the work.' : 'The agent starts the work.');
-      acts = [['cancel', 'Cancel', ''], ['confirm', 'Approve', 'ok']];
+      st = '<b>One more tap locks this design.</b> The agent then starts the work.';
+      acts = [['cancel', 'Cancel', ''], ['confirm', 'Lock now', 'ok ask']];
     } else if (left) {
       st = left + ' of ' + plural(n, 'decision') + ' to answer' + (notes ? ' · ' + notes : '') + ' · <a href="#d-' + esc(open[0].id) + '">go to the next</a>';
       acts = [['send', verb + ' answers', written ? '' : 'off']];
@@ -371,7 +371,7 @@
       acts = [['send', verb + ' comments', 'send']];
     } else if (decBlock) {
       st = 'Every decision is settled';
-      acts = [['approve', 'Approve design', 'ok']];
+      acts = [['lock', 'Lock design', 'ok']];
     } else {
       st = 'Comment on any part';
       acts = [['send', verb + ' comments', 'off']];
@@ -448,19 +448,19 @@
       note.textContent = 'Sending…';
       fetch('_respond', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: responseMarkdown(lock) }).then(function (r) { return r.ok ? r.json() : Promise.reject(); }).then(function (j) {
         // The response is kept until the agent reads it, so an agent that is at work is not a failure.
-        note.classList.toggle('locked', !!lock); note.textContent = (lock ? 'Approved. ' : 'Sent. ') + (j.listening ? 'The agent has it.' : 'The agent reads it when it is free.');
+        note.classList.toggle('locked', !!lock); note.textContent = (lock ? 'Locked. ' : 'Sent. ') + (j.listening ? 'The agent has it.' : 'The agent reads it when it is free.');
       }).catch(function () { note.textContent = ''; openSheet(lock); document.getElementById('copied').textContent = 'Could not send. Copy this and paste it in the chat.'; });
     }
-    function confirmApprove(on) { barState.confirming = on; updateBar(); bar.querySelector(on ? '[data-act="confirm"]' : '[data-act="approve"]').focus(); }
+    function confirmLock(on) { barState.confirming = on; updateBar(); bar.querySelector(on ? '[data-act="confirm"]' : '[data-act="lock"]').focus(); }
     bar.addEventListener('click', function (e) {
       var act = e.target.getAttribute && e.target.getAttribute('data-act'); if (!act) return;
       if (act === 'send') { if (barState.sends) send(false); else openSheet(false); }
-      // an approval starts the work, so the bar asks once before it sends
-      else if (act === 'approve') { if (barState.sends) confirmApprove(true); else openSheet(true); }
-      else if (act === 'cancel') confirmApprove(false);
+      // a lock starts the work, so the bar asks once before it sends
+      else if (act === 'lock') { if (barState.sends) confirmLock(true); else openSheet(true); }
+      else if (act === 'cancel') confirmLock(false);
       else if (act === 'confirm') { barState.confirming = false; updateBar(); send(true); }
     });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && barState.confirming) confirmApprove(false); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && barState.confirming) confirmLock(false); });
     if (/^https?:$/.test(location.protocol) && window.fetch) {
       fetch('_respond', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
         if (j && j.listening != null) { barState.sends = true; updateBar(); }

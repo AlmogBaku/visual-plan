@@ -153,8 +153,8 @@ A node without `in`/`out` renders as a plain detail (title, one, view, notes, ex
 ## The response
 
 The runtime adds a bar with a status line and one action: it sends the answers while decisions are
-open, sends the comments when the reader wrote some, and approves the design when nothing is open and
-nothing is written. An approval asks once before it goes. The response is one markdown block: every open
+open, sends the comments when the reader wrote some, and locks the design when nothing is open and
+nothing is written. A lock asks for a second tap before it goes. The response is one markdown block: every open
 decision with its pick, every comment (each block and node has a comment control), every struck call row:
 
 ```
