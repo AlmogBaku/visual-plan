@@ -68,6 +68,16 @@ for (const b of P.blocks.filter((x) => x.kind === 'design')) for (const o of des
   else if (!existsSync(resolve(dirname(src), o.file))) err('design: file not found: ' + o.file);
   if (o !== b && !o.label) err('design: each option needs a label');
 }
+// YAML reads an unquoted list item that holds ": " as a mapping, and the page would print it as [object Object]
+const mapped = (v, path) => {
+  if (Array.isArray(v)) v.forEach((x, i) => {
+    const k = x && typeof x === 'object' && !Array.isArray(x) ? Object.keys(x) : [];
+    if (k.length === 1 && (x[k[0]] == null || typeof x[k[0]] === 'string')) err(path + '[' + i + '] is text that YAML read as a mapping, because it holds ": ". Put it in quotes: "' + k[0].slice(0, 40) + ': …"');
+    else mapped(x, path + '[' + i + ']');
+  });
+  else if (v && typeof v === 'object') Object.keys(v).forEach((k) => mapped(v[k], path + '.' + k));
+};
+mapped(P, 'plan');
 if (!P.opening) err('opening is missing');
 if (plan && !P.done) err('done is missing: one sentence that is true when the change is done');
 if (plan) for (const b of P.blocks) if (!b.title && b.kind !== 'design') warn(b.kind + ': no title; say the point of the section in one sentence');
