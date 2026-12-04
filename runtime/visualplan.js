@@ -421,7 +421,7 @@
       note.textContent = 'sending…';
       fetch('_respond', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: responseMarkdown(lock) }).then(function (r) { return r.ok ? r.json() : Promise.reject(); }).then(function (j) {
         // The host keeps the response until the agent reads it, so an agent that is at work is not a failure.
-        note.textContent = (lock ? 'Locked. ' : 'Sent. ') + (j.listening ? 'The agent has it.' : 'The agent reads it when it is free.');
+        note.classList.toggle('locked', !!lock); note.textContent = (lock ? 'Locked. ' : 'Sent. ') + (j.listening ? 'The agent has it.' : 'The agent reads it when it is free.');
       }).catch(function () { note.textContent = ''; openSheet(lock); document.getElementById('copied').textContent = 'Could not send. Copy this and paste it in the chat.'; });
     }
     if (/^https?:$/.test(location.protocol) && window.fetch) {
@@ -429,7 +429,7 @@
         if (!j || j.listening == null) return;
         respondBtn.textContent = 'Send to the agent'; respondBtn.classList.add('pri');
         respondBtn.onclick = function () { send(false); };
-        // a lock starts the work, so it takes a second tap
+        // a lock starts the work, so it takes a second tap, within 4 s: long enough to read the label, short enough that a stray tap later does not lock
         if (lockBtn) lockBtn.onclick = function () {
           if (lockBtn.getAttribute('data-arm')) { lockBtn.removeAttribute('data-arm'); lockBtn.textContent = 'Lock this design'; return send(true); }
           lockBtn.setAttribute('data-arm', '1'); lockBtn.textContent = 'Tap again to lock';
@@ -440,10 +440,10 @@
       setInterval(function () {
         fetch(location.pathname + location.search, { method: 'HEAD', cache: 'no-store' }).then(function (r) {
           var m = r.ok && Date.parse(r.headers.get('Last-Modified') || '');
-          if (!m || !(m > loaded + 1000)) return;
+          if (!m || !(m > loaded)) return;
           if (document.getElementById('sheet').classList.contains('show')) stale = true; else location.reload();
         }).catch(function () {});
-      }, 3000);
+      }, 3000);  // a newer page shows within about 3 s; one HEAD request each time is cheap
     }
     labelTables(); new MutationObserver(labelTables).observe(document.body, { childList: true, subtree: true });
     // on a phone a diagram fits the width; this button changes it to the full size, which scrolls sideways

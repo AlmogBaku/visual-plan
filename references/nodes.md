@@ -1,5 +1,7 @@
 # The plan data
 
+Contents: the top-level fields, *Blocks*, *Nodes*, *The Respond sheet*.
+
 The page is data. The author writes one content file, `plan.yaml`. The pack converts it to JSON, composes
 it with the runtime into one self-contained `plan.html`, and lints it on the way. The author never writes
 HTML around it. (`plan.json`, or `plan.js` with `window.PLAN = {...}`, are accepted too.)

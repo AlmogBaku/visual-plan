@@ -220,7 +220,7 @@ svg .nd:hover .zoom, svg .nd:focus-visible .zoom { opacity: 1; }
 .cbox { margin-top: 10px; } .cbox label { display: block; font: 600 13px var(--body); color: var(--muted); } .cbox textarea { margin-top: 4px; }
 .cbox textarea { width: 100%; min-height: 60px; font: 14px var(--body); padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--fg); resize: vertical; }
 .bar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 10px; align-items: center; justify-content: flex-end; padding: 10px 18px; background: var(--surface); border-top: 1px solid var(--line); z-index: 5; font-size: 14px; color: var(--muted); }
-.bar .sent { color: var(--code); font-weight: 600; } .bar .sent:not(:empty) ~ .btn:not(#lock) { display: none; } .bar:has(.sent:not(:empty)) .state { display: none; }
+.bar .sent { color: var(--code); font-weight: 600; } .bar .sent:not(:empty) ~ .btn:not(#lock), .bar .sent.locked:not(:empty) ~ #lock { display: none; } .bar:has(.sent:not(:empty)) .state { display: none; }
 .sheet { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: none; z-index: 6; }
 .sheet.show { display: block; }
 .sheet .pane { position: absolute; right: 0; top: 0; bottom: 0; width: min(640px, 100%); background: var(--surface); border-left: 1px solid var(--line); padding: 20px 22px; overflow: auto; }
@@ -721,7 +721,7 @@ window.PLAN = {"title":"Send Later in PostBox","status":{"badge":"open","text":"
       note.textContent = 'sending…';
       fetch('_respond', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: responseMarkdown(lock) }).then(function (r) { return r.ok ? r.json() : Promise.reject(); }).then(function (j) {
         // The host keeps the response until the agent reads it, so an agent that is at work is not a failure.
-        note.textContent = (lock ? 'Locked. ' : 'Sent. ') + (j.listening ? 'The agent has it.' : 'The agent reads it when it is free.');
+        note.classList.toggle('locked', !!lock); note.textContent = (lock ? 'Locked. ' : 'Sent. ') + (j.listening ? 'The agent has it.' : 'The agent reads it when it is free.');
       }).catch(function () { note.textContent = ''; openSheet(lock); document.getElementById('copied').textContent = 'Could not send. Copy this and paste it in the chat.'; });
     }
     if (/^https?:$/.test(location.protocol) && window.fetch) {
@@ -729,7 +729,7 @@ window.PLAN = {"title":"Send Later in PostBox","status":{"badge":"open","text":"
         if (!j || j.listening == null) return;
         respondBtn.textContent = 'Send to the agent'; respondBtn.classList.add('pri');
         respondBtn.onclick = function () { send(false); };
-        // a lock starts the work, so it takes a second tap
+        // a lock starts the work, so it takes a second tap, within 4 s: long enough to read the label, short enough that a stray tap later does not lock
         if (lockBtn) lockBtn.onclick = function () {
           if (lockBtn.getAttribute('data-arm')) { lockBtn.removeAttribute('data-arm'); lockBtn.textContent = 'Lock this design'; return send(true); }
           lockBtn.setAttribute('data-arm', '1'); lockBtn.textContent = 'Tap again to lock';
@@ -740,10 +740,10 @@ window.PLAN = {"title":"Send Later in PostBox","status":{"badge":"open","text":"
       setInterval(function () {
         fetch(location.pathname + location.search, { method: 'HEAD', cache: 'no-store' }).then(function (r) {
           var m = r.ok && Date.parse(r.headers.get('Last-Modified') || '');
-          if (!m || !(m > loaded + 1000)) return;
+          if (!m || !(m > loaded)) return;
           if (document.getElementById('sheet').classList.contains('show')) stale = true; else location.reload();
         }).catch(function () {});
-      }, 3000);
+      }, 3000);  // a newer page shows within about 3 s; one HEAD request each time is cheap
     }
     labelTables(); new MutationObserver(labelTables).observe(document.body, { childList: true, subtree: true });
     // on a phone a diagram fits the width; this button changes it to the full size, which scrolls sideways
