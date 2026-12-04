@@ -31,7 +31,7 @@ the lock, as a separate document.
 - **Respond and Lock.** One button returns every pick, struck row, and comment as a single markdown message. The Lock button appears only when no decision is open.
 - **Plain words, linted.** Prose follows ASD-STE100 Simplified Technical English, and the pack checks it, along with "no code in the plan" and retired terms.
 - **Built in a subagent.** The page builder writes, packs, and lints the page in its own context and returns only a path and the open decisions, so your main session stays clean.
-- **One file.** The output is one self-contained `plan.html`: no network, no build, no framework. Open it from disk, host it anywhere, or drop it into an artifact.
+- **One file.** The output is one self-contained `plan.html`: no build, no framework, nothing fetched to show it. Open it from disk, host it anywhere, or drop it into an artifact.
 - **Design, not tasks.** Built around the target state. No task lists, no code sketches, no who-does-what.
 
 ## Installation
@@ -65,8 +65,8 @@ make a visual plan for moving auth to the new gateway
 The agent reads the code the change touches and settles what the page will say. Then a **subagent** (the
 page builder) writes `plan.yaml`, packs it, and fixes every lint error, and hands back only the path and
 the list of open decisions. The YAML, the HTML, and the lint rounds never enter your main session's
-context. You pick options and leave comments on the page, press **Respond**, and paste
-the markdown it gives you back into the chat; the agent answers there first, then updates the page. When
+context. You pick options and leave comments on the page, then send them to the agent in one
+step where the page's host takes a response, or press **Respond** and paste the markdown into the chat; the agent answers there first, then updates the page. When
 nothing is open, you lock it, and only then does the implementation plan get written.
 
 > [!NOTE]

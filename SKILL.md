@@ -96,7 +96,8 @@ one **page builder**:
 - **It receives** the brief's content, not a draft page: the opening, what is true when the change is
   done, today's parts it replaces (with file references), the design parts and how they connect, one real
   case to follow, the decisions (settled, and open with their options and the recommendation), the scope,
-  the retired terms, the mockup files with their option labels, the output path, and this skill's directory.
+  the retired terms, the output path, and this skill's directory; and the mockup files with their option
+  labels only when the plan has a mockup. A plan with no mockup has no design block.
 - **It does** steps 2 to 5: reads `references/`, writes `plan.yaml`, packs, and fixes every lint error
   itself until the pack reports 0 errors.
 - **It returns** only the path to `plan.html`, the titles of the open decisions, the extras it left out,
@@ -119,13 +120,16 @@ A runtime without subagents does steps 2 to 5 inline.
 5. **Publish** the same packed `plan.html` to every target: opened from disk, served from a temp dir, hosted
    anywhere, or wrapped by a host such as the claude.ai Artifact tool. The hosted page or artifact tool of the
    setup is one target when available, republished to the same URL with a label per version. Never depend on
-   a capability of that platform: the file alone must work. When a calling skill names the delivery, follow it.
+   a capability of that platform: the file alone must work. A host that serves the page can add two things:
+   it takes the response at `_respond` beside the page, and the bar then sends it in one step; and a newer
+   page at the same address reloads the open one. When a calling skill names the delivery, follow it.
 6. **Hand over** with one line, the open list, and the extras left out, so the person can ask for one.
 7. **While the page is open:** answer every question in chat first; an updated page is not an answer.
    Edit on request, or for a routine fix. Ask, with the structured question tool and with context and
    options, before adding a section or a mechanism. Recap after every publish: what changed, what is open.
-8. **The lock.** The Respond sheet on the page returns picked options, struck rows and comments as one
-   markdown the person pastes in chat. The lock button appears only when no decision is open. At the lock,
+8. **The lock.** The page returns picked options, struck rows and comments as one markdown: sent to the
+   agent where the host takes it, else copied from the Respond sheet and pasted in chat. A person can take
+   an answer back before the lock. The lock button appears only when no decision is open. At the lock,
    save the final HTML where the calling skill says, or else beside the plan or the decision record in the
    repository, and hand over to the implementation-plan step.
 

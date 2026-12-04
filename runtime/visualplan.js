@@ -125,7 +125,7 @@
         d.options.forEach(function (o, i) {
           var chosen = pick === i;
           h += '<button type="button" class="opt" data-i="' + i + '" aria-expanded="' + (i === 0 && pick == null) + '">' + (i === 0 ? tag('recommended') : '') + o.label + (chosen ? '<span class="pick">✓ your answer</span>' : '') + '</button>' +
-               '<div class="optd' + ((i === 0 && pick == null) || chosen ? ' show' : '') + '"><dl><dt>How</dt><dd>' + nl(o.how) + '</dd><dt>Gains</dt><dd>' + nl(o.gains) + '</dd><dt>Costs</dt><dd>' + nl(o.costs) + '</dd><dt>Effort / risk</dt><dd>' + nl(o.effort) + '</dd><dt>Reversible?</dt><dd>' + nl(o.reversible) + '</dd></dl><button type="button" class="btn choose" data-i="' + i + '">' + (chosen ? 'Chosen' : 'Choose this option') + '</button></div>';
+               '<div class="optd' + ((i === 0 && pick == null) || chosen ? ' show' : '') + '"><dl><dt>How</dt><dd>' + nl(o.how) + '</dd><dt>Gains</dt><dd>' + nl(o.gains) + '</dd><dt>Costs</dt><dd>' + nl(o.costs) + '</dd><dt>Effort / risk</dt><dd>' + nl(o.effort) + '</dd><dt>Reversible?</dt><dd>' + nl(o.reversible) + '</dd></dl><button type="button" class="btn choose" data-i="' + i + '">' + (chosen ? 'Chosen · undo' : 'Choose this option') + '</button></div>';
         });
         h += '</div></div>';
       });
@@ -322,10 +322,11 @@
       dec.querySelectorAll('.choose').forEach(function (c) {
         c.onclick = function () {
           var i = +c.getAttribute('data-i');
-          store.picks[id] = i; save();
+          if (store.picks[id] === i) { delete store.picks[id]; i = -1; } else store.picks[id] = i;
+          save();
           dec.querySelectorAll('.opt').forEach(function (o, k) { var p = o.querySelector('.pick'); if (p) p.remove(); if (k === i) o.insertAdjacentHTML('beforeend', '<span class="pick">✓ your answer</span>'); });
-          dec.querySelectorAll('.choose').forEach(function (x, k) { x.textContent = k === i ? 'Chosen' : 'Choose this option'; });
-          var t = dec.querySelector('h3 .tag'); if (t) { t.className = 'tag answered'; t.textContent = 'answered'; }
+          dec.querySelectorAll('.choose').forEach(function (x, k) { x.textContent = k === i ? 'Chosen · undo' : 'Choose this option'; });
+          var t = dec.querySelector('h3 .tag'), st = i < 0 ? 'open' : 'answered'; if (t) { t.className = 'tag ' + st; t.textContent = st; }
           updateBar();
         };
       });
@@ -346,8 +347,9 @@
   function countComments() { return Object.keys(store.comments).filter(function (k) { return store.comments[k]; }).length; }
   function updateBar() {
     var bar = document.getElementById('bar'); if (!bar) return;
+    var sent = document.getElementById('sent'); if (sent) sent.textContent = '';
     var left = openDecs.filter(function (d) { return store.picks[d.id] == null; }).length, c = countComments(), s = Object.keys(store.struck).filter(function (k) { return store.struck[k]; }).length;
-    bar.querySelector('.state').textContent = (openDecs.length ? (left ? left + ' of ' + openDecs.length + ' decision' + (openDecs.length > 1 ? 's' : '') + ' to answer' : 'all decisions answered · copy your response') : (decBlock ? 'no open decision' : 'comments only')) + (c ? ' · ' + c + ' comment' + (c > 1 ? 's' : '') : '') + (s ? ' · ' + s + ' struck' : '');
+    bar.querySelector('.state').textContent = (openDecs.length ? (left ? left + ' of ' + openDecs.length + ' decision' + (openDecs.length > 1 ? 's' : '') + ' to answer' : 'all decisions answered') : (decBlock ? 'no open decision' : 'comments only')) + (c ? ' · ' + c + ' comment' + (c > 1 ? 's' : '') : '') + (s ? ' · ' + s + ' struck' : '');
   }
   function responseMarkdown(lock) {
     var out = ['# Re: ' + P.title, ''];
@@ -398,19 +400,51 @@
     if (P.blocks.length > 4) h += '<nav class="toc" aria-label="Sections">' + P.blocks.map(function (b, i) { var id = b.id || b.kind + (b.kind === 'section' ? i : ''); var label = b.title && b.kind === 'section' ? b.title : (TOC_TITLES[b.kind] || b.title || b.kind); if (b.kind === 'decisions' && openDecs.length) label += ' · ' + openDecs.length + ' open'; return '<a href="#' + esc(id) + '">' + esc(label) + '</a>'; }).join('') + '</nav>';
     h += P.blocks.map(renderBlock).join('');
     h += '</div>';
-    h += '<div class="bar" id="bar"><span class="state"></span><button type="button" class="btn" id="respond">Respond</button>' + (openDecs.length || !decBlock ? '' : '<button type="button" class="btn pri" id="lock">Lock this design</button>') + '</div>';
+    h += '<div class="bar" id="bar"><span class="state"></span><span class="sent" id="sent" role="status"></span><button type="button" class="btn" id="respond">Respond</button>' + (openDecs.length || !decBlock ? '' : '<button type="button" class="btn pri" id="lock">Lock this design</button>') + '</div>';
     h += '<div class="sheet" id="sheet"><div class="pane"><h2>Your response</h2><p class="sub">Copy this text and paste it in the chat. Your answers and struck rows are decisions; your comments are feedback.</p><textarea readonly aria-label="Your response, as text to paste in the chat"></textarea><div class="row"><button type="button" class="btn pri" id="copy">Copy response</button><button type="button" class="btn" id="close">Close</button><span class="sub" id="copied"></span></div></div></div>';
     document.body.innerHTML = h;
     renderMap(); bindStory();
     bindComments(document); bindCalls(document); bindDecisions(document); bindGo(document);
     document.getElementById('respond').onclick = function () { openSheet(false); };
     var lockBtn = document.getElementById('lock'); if (lockBtn) lockBtn.onclick = function () { openSheet(true); };
-    document.getElementById('close').onclick = function () { document.getElementById('sheet').classList.remove('show'); };
     document.getElementById('copy').onclick = function () {
       var ta = document.querySelector('#sheet textarea'); ta.select();
       var done = function () { document.getElementById('copied').textContent = 'copied'; };
       if (navigator.clipboard) navigator.clipboard.writeText(ta.value).then(done, function () { document.execCommand('copy'); done(); }); else { document.execCommand('copy'); done(); }
     };
+    document.getElementById('close').onclick = function () { document.getElementById('sheet').classList.remove('show'); if (stale) location.reload(); };
+    // A host that serves the page can take the response at `_respond` beside it, and can publish a newer page
+    // at the same address. Then the bar sends the response in one tap, and the sheet is only the fallback.
+    // With no such host the page is a file: the person copies the response from the sheet.
+    var stale = false, armTimer, respondBtn = document.getElementById('respond'), note = document.getElementById('sent');
+    function send(lock) {
+      note.textContent = 'sending…';
+      fetch('_respond', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: responseMarkdown(lock) }).then(function (r) { return r.ok ? r.json() : Promise.reject(); }).then(function (j) {
+        // The host keeps the response until the agent reads it, so an agent that is at work is not a failure.
+        note.textContent = (lock ? 'Locked. ' : 'Sent. ') + (j.listening ? 'The agent has it.' : 'The agent reads it when it is free.');
+      }).catch(function () { note.textContent = ''; openSheet(lock); document.getElementById('copied').textContent = 'Could not send. Copy this and paste it in the chat.'; });
+    }
+    if (/^https?:$/.test(location.protocol) && window.fetch) {
+      fetch('_respond', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+        if (!j || j.listening == null) return;
+        respondBtn.textContent = 'Send to the agent'; respondBtn.classList.add('pri');
+        respondBtn.onclick = function () { send(false); };
+        // a lock starts the work, so it takes a second tap
+        if (lockBtn) lockBtn.onclick = function () {
+          if (lockBtn.getAttribute('data-arm')) { lockBtn.removeAttribute('data-arm'); lockBtn.textContent = 'Lock this design'; return send(true); }
+          lockBtn.setAttribute('data-arm', '1'); lockBtn.textContent = 'Tap again to lock';
+          clearTimeout(armTimer); armTimer = setTimeout(function () { lockBtn.removeAttribute('data-arm'); lockBtn.textContent = 'Lock this design'; }, 4000);
+        };
+      }).catch(function () {});
+      var loaded = Date.parse(document.lastModified);
+      setInterval(function () {
+        fetch(location.pathname + location.search, { method: 'HEAD', cache: 'no-store' }).then(function (r) {
+          var m = r.ok && Date.parse(r.headers.get('Last-Modified') || '');
+          if (!m || !(m > loaded + 1000)) return;
+          if (document.getElementById('sheet').classList.contains('show')) stale = true; else location.reload();
+        }).catch(function () {});
+      }, 3000);
+    }
     labelTables(); new MutationObserver(labelTables).observe(document.body, { childList: true, subtree: true });
     // on a phone a diagram fits the width; this button changes it to the full size, which scrolls sideways
     document.addEventListener('click', function (e) {
