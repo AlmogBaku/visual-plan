@@ -79,15 +79,19 @@ render folded to their title and `summary`; `fold: true` or `false` on a block o
 { kind: "risks", risks: ["…"], changes: ["…"] }
 { kind: "scope", outside: ["…"], inside: ["work the map does not show, optional"] }
 { kind: "reused", items: ["…"] }
-{ kind: "design", file: "alm-48.design.html", sub: "…" }   // the locked mockup beside the plan; the pack inlines it
+{ kind: "design", file: "alm-48.design.html", sub: "…" }   // the mockup beside the plan; the pack inlines it
+{ kind: "design", sub: "…", options: [ { label: "A · Menu", file: "a.design.html" }, { label: "B · Inline", file: "b.design.html" } ] }   // one tab for each option of an open visual decision
 { kind: "section", title: "…", wide: true, cards: [ { title: "…", html: "…" } ] }   // a generic extra; wide: one card per line
 ```
 
 Every `html`, `text`, `one` and note field is HTML, also the `text` of an example. A `section` with
-`wide: true` puts one card on each line, for wide tables. A `design` block names the locked mockup file
-beside the plan; the pack checks the file exists, runs the lint without it, and inlines it into an
-isolated frame, so the packed page stays one file, the mockup's styles stay apart from the page's, and
-its scripts run in the frame.
+`wide: true` puts one card on each line, for wide tables. A `design` block names the mockup file
+beside the plan, or one `{ label, file }` for each option of an open visual decision, with the labels of
+that decision's options. The pack checks each file exists, runs the lint without it, and inlines it into
+an isolated frame: the packed page stays one file, the mockup's styles stay apart from the page's, and its
+scripts, forms and dialogs work in the frame. The frame has no storage and cannot reach the page, so a
+mockup keeps its state in memory. The page adds the option tabs, a phone, tablet and full width switch,
+and a full size view; a mockup must work at each width.
 
 ## Nodes
 

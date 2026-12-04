@@ -2,7 +2,7 @@
 title: Send Later in PostBox
 status:
   badge: open
-  text: 2 decisions open
+  text: 3 decisions open
 opening: |-
   A person who writes at night wants the message to arrive in the morning. PostBox cannot do that: the only way is to keep the draft and remember.
   This page is the design for <b>Send later</b>: the person picks a time, and PostBox sends the message at that time.
@@ -435,6 +435,14 @@ blocks:
           text: At 09:00 the worker claims the row and sends the message. Ann can be offline.
         - node: provider
           text: The mail provider delivers the message, through the same function as a direct send.
+  - kind: design
+    title: The composer, with both ways to pick the time
+    sub: Two working mockups of the composer. Schedule a message in each one, then answer decision 1.
+    options:
+      - label: A · Menu on Send
+        file: composer-menu.design.html
+      - label: B · Time beside Send
+        file: composer-inline.design.html
   - kind: decisions
     settled:
       - decision: The worker sends; the API never does.
@@ -450,6 +458,22 @@ blocks:
         from: The Sent folder needs no change.
         considered: —
     open:
+      - id: picker
+        title: Where the person picks the send time
+        context: <b>Problem.</b> The composer has one Send button and no place for a time. <b>Why now:</b> the composer layout fixes what the API receives. <b>Known:</b> the two mockups above show each option at work. <b>Affected:</b> every person who writes a message.
+        options:
+          - label: A · Menu on Send
+            how: An arrow beside Send opens a menu with two presets and a time field.
+            gains: The composer looks the same for a person who never schedules.
+            costs: A person must find the arrow to learn that the feature exists.
+            effort: One menu component. Low.
+            reversible: Yes, the API does not change.
+          - label: B · Time beside Send
+            how: A select beside Send holds the presets and a time field.
+            gains: Every person sees the feature at once.
+            costs: One more control in the bar for each message, also on a phone.
+            effort: One select and one field. Low.
+            reversible: Yes, the API does not change.
       - id: limit
         title: How many scheduled messages one person can hold
         context: <b>Problem.</b> A person can schedule without end, and the worker sends everything that is due; a script could schedule thousands. <b>Why now:</b> the limit is checked in the API, so it must be known before the route is built. <b>Known:</b> the retry table that exists has no limit and has never had more than 300 rows for one person (<code>server/src/mail/worker.ts:12</code>); the heaviest user has 40 drafts. <b>Affected:</b> every person; support, who answers the refusal.
@@ -482,7 +506,7 @@ blocks:
             costs: 2% of scheduled sends need the person to notice and act.
             effort: None.
             reversible: Yes, a retry can be added later.
-    title: Two decisions are yours
+    title: Three decisions are yours
     sub: The design above holds for each answer. The answers set one limit and one branch in the worker.
   - kind: constraints
     sub: The settings the design takes from the send path that exists, and the ones it adds.

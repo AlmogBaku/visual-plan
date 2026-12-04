@@ -101,7 +101,7 @@ A page tells one story, top to bottom. These blocks are always written, in this 
 
 Every block has a title that says its point, so the titles alone tell the design. Extras are written only
 when a test is true for the plan, and then folded to one line: terms, traces, constraints, data models,
-risks and behaviour changes, reused parts. A locked design reference stays open.
+risks and behaviour changes, reused parts. A design reference, a working mockup with one tab for each option, stays open.
 
 A page has two states. **Open**: one or more decisions wait for you, and the Respond sheet has no Lock.
 **Locked**: every decision is settled and dated. A plan moves from open to locked by your answers, never

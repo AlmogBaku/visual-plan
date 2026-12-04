@@ -75,7 +75,7 @@ Each extra is off until its test is true for this plan. "It can be filled" is no
 | data | a stored record or a return value changes | only that record, and one migration as SQL in the project's own language; no column-by-column lists | a schema dump that nobody reads |
 | risks | production differs from what was tested, or a reader of the data, the logs or the tests sees a change | two lists: risks, behaviour changes | a surprise that was knowable |
 | reused | the new code calls or borrows something a reader would expect it to write again | the parts called, and the reference material borrowed without importing | a false claim of reuse, or of novelty |
-| design | the person locked a visual design | that design as its own file beside the plan, never screenshots, showing only what the source of truth sends; the pack inlines it, open | two copies of the design that disagree |
+| design | the change has a screen a person sees | a working mockup as its own file beside the plan, never screenshots, showing only what the source of truth sends; one file for each option while a visual decision is open, only the chosen one after the lock; the pack inlines it, open | a design judged from words, and two copies of the design that disagree |
 
 ## What no block holds
 

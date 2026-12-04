@@ -60,11 +60,13 @@ for (const k of CORE) {
   else last = i;
 }
 if (!P.title || P.title.split(/\s+/).length > 8) warn('title: 3 to 7 words');
-// A design block names the locked mockup file; the pack inlines it after the lint, so the mockup's own
-// markup and script never meet the plan's word and code rules.
-for (const b of P.blocks.filter((x) => x.kind === 'design')) {
-  if (!b.file) err('design: needs a file, the locked mockup beside the plan');
-  else if (!existsSync(resolve(dirname(src), b.file))) err('design: file not found: ' + b.file);
+// A design block names the mockup beside the plan as `file`, or one `{ label, file }` per option; the pack
+// inlines each after the lint, so the mockup's own markup and script never meet the plan's word and code rules.
+const designFiles = (b) => b.options || [b];
+for (const b of P.blocks.filter((x) => x.kind === 'design')) for (const o of designFiles(b)) {
+  if (!o.file) err('design: needs a file, the mockup beside the plan' + (b.options ? ', in each option' : ''));
+  else if (!existsSync(resolve(dirname(src), o.file))) err('design: file not found: ' + o.file);
+  if (b.options && !o.label) err('design: each option needs a label');
 }
 if (!P.opening) err('opening is missing');
 if (plan && !P.done) err('done is missing: one sentence that is true when the change is done');
@@ -149,7 +151,7 @@ console.log(errors.length + ' error(s), ' + warnings.length + ' warning(s)');
 if (errors.length || (strict && warnings.length)) process.exit(1);
 
 // ---- inline each design reference
-for (const b of P.blocks) if (b.kind === 'design' && b.file) b.srcdoc = readFileSync(resolve(dirname(src), b.file), 'utf8');
+for (const b of P.blocks) if (b.kind === 'design') for (const o of designFiles(b)) o.srcdoc = readFileSync(resolve(dirname(src), o.file), 'utf8');
 
 // ---- compose the page and inline the runtime
 const css = readFileSync(join(here, 'visualplan.css'), 'utf8');

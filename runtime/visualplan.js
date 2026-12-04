@@ -44,7 +44,7 @@
         h += '<details class="fold"><summary><h3>' + esc(b.label || 'How it works today') + '</h3><span class="sum">' + b.items.length + ' places in the code</span></summary>' + card(id, list(b.items), 'How it works today') + '</details>';
         break;
       case 'map':
-        h += '<div class="crumbs" id="crumbs"></div><div class="stage"><div id="overview"><div class="ov" data-scroll="scroll sideways →"></div><div class="hint">' +
+        h += '<div class="crumbs" id="crumbs"></div><div class="stage"><div id="overview"><button type="button" class="fitbtn" aria-pressed="false">Enlarge</button><div class="ov" data-scroll="scroll sideways →"></div><div class="hint">' +
              (b.legend || []).map(function (k) { return '<span class="key"><i class="' + esc(k[0]) + '"></i>' + esc(k[1]) + '</span>'; }).join('') +
              '<span class="how">Click a box to zoom in.</span>' + (b.note ? '<span>' + nl(b.note) + '</span>' : '') + '</div></div><div class="detail" id="detail" hidden></div></div>' +
              (b.story ? '<div class="story">' + (b.story.lead ? '<p class="lead">' + nl(b.story.lead) + '</p>' : '') + '<ol>' + b.story.steps.map(function (st) { return '<li><button type="button" class="step" data-go="' + esc(st.node) + '"><b>' + esc(N[st.node].title) + '</b><span>' + nl(st.text) + '</span><i>zoom in →</i></button></li>'; }).join('') + '</ol></div>' :
@@ -62,7 +62,7 @@
         break;
       case 'constraints':
         h += '<div class="tblwrap"><table class="deftable"><tr><th style="width:34%">Constraint</th><th style="width:20%">Applied by</th><th>Keep, or flag</th><th class="ccol"></th></tr>' +
-             b.rows.map(function (r, k) { return '<tr><td>' + nl(r.value) + '</td><td>' + nl(r.by) + '</td><td>' + (r.badge ? tag(r.badge) : '') + nl(r.text) + '</td><td class="ccol">' + commentBtn(id + '/row/' + k, strip(r.value)) + '</td></tr>'; }).join('') + '</table></div>';
+             b.rows.map(function (r, k) { return '<tr><td data-l="Constraint">' + nl(r.value) + '</td><td data-l="Applied by">' + nl(r.by) + '</td><td data-l="Keep, or flag">' + (r.badge ? tag(r.badge) : '') + nl(r.text) + '</td><td class="ccol">' + commentBtn(id + '/row/' + k, strip(r.value)) + '</td></tr>'; }).join('') + '</table></div>';
         break;
       case 'data':
         h += '<div class="grid2">' + b.cards.map(function (c, j) { return card(id + '/' + j, '<h3>' + (c.badge ? tag(c.badge) : '') + c.title + '</h3>' + nl(c.html), strip(c.title)); }).join('') + '</div>';
@@ -77,7 +77,10 @@
         h += (b.inside && b.inside.length ? '<div class="grid2">' + card(id + '/in', '<h3>Also in this plan</h3>' + list(b.inside), 'Also in this plan') + card(id + '/out', '<h3>Not in this plan</h3>' + list(b.outside), 'Not in this plan') + '</div>' : card(id + '/out', '<h3>Not in this plan</h3>' + list(b.outside), 'Not in this plan'));
         break;
       case 'design':
-        h += card(id, '<h3>' + esc(b.file || '') + '</h3><iframe class="design" sandbox="allow-scripts" title="' + esc(b.title || 'Design reference') + '" srcdoc="' + esc(b.srcdoc || '') + '"></iframe>', 'Design reference'); break;
+        var dopts = b.options || [{ label: b.file, srcdoc: b.srcdoc }];
+        h += card(id, '<div class="dbar">' + (dopts.length > 1 ? '<div class="seg" data-seg="opt">' + dopts.map(function (o, k) { return '<button type="button" aria-pressed="' + (k === 0) + '" data-k="' + k + '">' + esc(o.label) + '</button>'; }).join('') + '</div>' : '<h3>' + esc(dopts[0].label || '') + '</h3>') +
+             '<div class="seg" data-seg="w">' + [['390px', 'Phone'], ['820px', 'Tablet'], ['', 'Full']].map(function (w) { return '<button type="button" aria-pressed="' + (w[0] === '') + '" data-w="' + w[0] + '">' + w[1] + '</button>'; }).join('') + '</div><button type="button" class="dfull">Full size</button></div>' +
+             '<div class="dwrap" data-b="' + i + '"><iframe class="design" sandbox="allow-scripts allow-forms allow-modals" title="' + esc(b.title || 'Design reference') + '" srcdoc="' + esc(dopts[0].srcdoc || '') + '"></iframe></div>', 'Design reference'); break;
       case 'reused':
         h += card(id, list(b.items), 'Reused'); break;
       default:
@@ -112,7 +115,7 @@
     var h = '';
     if (b.settled && b.settled.length) {
       h += '<details class="fold"><summary><h3 class="openhead">' + tag('settled') + b.settled.length + ' decisions taken</h3><span class="sum">what each follows from, and what was considered</span></summary><div class="tblwrap"><table class="deftable"><tr><th style="width:38%">Decision</th><th style="width:26%">Follows from</th><th>Considered</th><th class="ccol"></th></tr>' +
-           b.settled.map(function (r, k) { return '<tr><td>' + nl(r.decision) + '</td><td>' + nl(r.from) + '</td><td>' + (nl(r.considered) || '—') + '</td><td class="ccol">' + commentBtn(id + '/settled/' + k, strip(r.decision).slice(0, 60)) + '</td></tr>'; }).join('') + '</table></div></details>';
+           b.settled.map(function (r, k) { return '<tr><td data-l="Decision">' + nl(r.decision) + '</td><td data-l="Follows from">' + nl(r.from) + '</td><td data-l="Considered">' + (nl(r.considered) || '—') + '</td><td class="ccol">' + commentBtn(id + '/settled/' + k, strip(r.decision).slice(0, 60)) + '</td></tr>'; }).join('') + '</table></div></details>';
     }
     if (b.open && b.open.length) {
       h += '<h3 class="openhead">Open decisions · ' + b.open.length + '</h3><p class="sub">Click an option to see its details. Press <b>Choose</b> to answer. The first option is the recommendation.</p>';
@@ -169,7 +172,15 @@
     return h;
   }
   function tableHtml(view) {
-    return '<div class="tblwrap"><table class="deftable"><tr>' + view.columns.map(function (c) { return '<th>' + c + '</th>'; }).join('') + '</tr>' + view.rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + nl(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table></div>';
+    return '<div class="tblwrap"><table class="deftable"><tr>' + view.columns.map(function (c) { return '<th>' + c + '</th>'; }).join('') + '</tr>' + view.rows.map(function (r) { return '<tr>' + r.map(function (c, k) { return '<td data-l="' + esc(strip(view.columns[k] || '')) + '">' + nl(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table></div>';
+  }
+  function fitTitle(title, w, h) {
+    var words = String(title).replace(/ ([·:—-])(?= |$)/g, '\u00a0$1').split(/ +/), best = { lines: [title], size: Math.min(w * 0.88 / (title.length * 0.6), h * 0.46) };
+    for (var k = 1; k < words.length; k++) {
+      var a = words.slice(0, k).join(' '), c = words.slice(k).join(' '), size = Math.min(w * 0.88 / (Math.max(a.length, c.length) * 0.6), h * 0.34);
+      if (size > best.size) best = { lines: [a, c], size: size };
+    }
+    best.size = Math.min(best.size, 36); return best;
   }
   function boxSvg(b, node) {
     var cls = b.cls || (node && node.cls) || 'code', title = b.title || (node ? node.title : b.part) || '', sub = b.sub != null ? b.sub : (node && node.sub) || '';
@@ -180,6 +191,8 @@
     g += '<rect class="' + esc(cls) + '" x="' + b.x + '" y="' + b.y + '" width="' + w + '" height="' + h + '" rx="12"' + (b.dashed ? ' stroke-dasharray="6 4"' : '') + '/>';
     g += '<text x="' + (b.x + w / 2) + '" y="' + titleY + '" text-anchor="middle" class="t" font-weight="700" font-size="15">' + esc(title) + '</text>';
     subs.forEach(function (line, i) { g += '<text x="' + (b.x + w / 2) + '" y="' + (titleY + 19 + i * 15) + '" text-anchor="middle" class="m" font-size="12">' + esc(line) + '</text>'; });
+    var ft = fitTitle(title, w, h), fy = b.y + h / 2 + ft.size * 0.35 - (ft.lines.length - 1) * ft.size * 0.55;
+    g += '<text class="tf" text-anchor="middle" font-weight="700" font-size="' + ft.size.toFixed(1) + '">' + ft.lines.map(function (l, k) { return '<tspan x="' + (b.x + w / 2) + '" y="' + (fy + k * ft.size * 1.1).toFixed(1) + '">' + esc(l) + '</tspan>'; }).join('') + '</text>';
     if (b.node) g += '<text x="' + (b.x + w - 8) + '" y="' + (b.y + 14) + '" text-anchor="end" class="zoom">+</text>';
     return g + '</g>';
   }
@@ -192,7 +205,7 @@
   }
   function viewHtml(view, key) {
     if (!view) return '';
-    if (view.type === 'diagram') return '<div class="diag" data-scroll="scroll sideways →">' + diagramSvg(view) + '</div>';
+    if (view.type === 'diagram') return '<button type="button" class="fitbtn" aria-pressed="false">Enlarge</button><div class="diag" data-scroll="scroll sideways →">' + diagramSvg(view) + '</div>';
     if (view.type === 'parts') return partsHtml(view);
     if (view.type === 'calls') return renderCalls(view.text, key);
     if (view.type === 'machine') return machineHtml(view);
@@ -388,6 +401,20 @@
       var done = function () { document.getElementById('copied').textContent = 'copied'; };
       if (navigator.clipboard) navigator.clipboard.writeText(ta.value).then(done, function () { document.execCommand('copy'); done(); }); else { document.execCommand('copy'); done(); }
     };
+    // on a phone a diagram fits the width; this button changes it to the full size, which scrolls sideways
+    document.addEventListener('click', function (e) {
+      var t = e.target.closest ? e.target.closest('.fitbtn') : null; if (!t) return;
+      var big = t.nextElementSibling.classList.toggle('big'); t.setAttribute('aria-pressed', String(big)); t.textContent = big ? 'Fit to screen' : 'Enlarge';
+    });
+    document.querySelectorAll('.dwrap').forEach(function (wrap) {
+      var cardEl = wrap.parentNode, frame = wrap.firstChild, blk = P.blocks[+wrap.getAttribute('data-b')], full = cardEl.querySelector('.dfull');
+      function press(btn) { btn.parentNode.querySelectorAll('button').forEach(function (o) { o.setAttribute('aria-pressed', String(o === btn)); }); }
+      cardEl.querySelectorAll('[data-k]').forEach(function (t) { t.addEventListener('click', function () { press(t); frame.srcdoc = blk.options[+t.getAttribute('data-k')].srcdoc; }); });
+      cardEl.querySelectorAll('[data-w]').forEach(function (t) { t.addEventListener('click', function () { press(t); frame.style.maxWidth = t.getAttribute('data-w'); }); });
+      function setFull(on) { cardEl.classList.toggle('full', on); document.documentElement.classList.toggle('dlock', on); full.textContent = on ? 'Close' : 'Full size'; }
+      full.addEventListener('click', function () { setFull(!cardEl.classList.contains('full')); });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setFull(false); });
+    });
     document.querySelectorAll('.toc a').forEach(function (l) { l.addEventListener('click', function () { var d = document.querySelector(l.getAttribute('href') + ' details.fold'); if (d && !l.getAttribute('href').match(/decisions/)) d.open = true; }); });
     updateBar();
     var start = (location.hash || '').slice(1);

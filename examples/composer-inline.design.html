@@ -1,0 +1,42 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PostBox composer</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 -apple-system,"Segoe UI",sans-serif;color:#1c2330;background:#eef1f5}
+.app{display:grid;grid-template-columns:200px 1fr;min-height:100vh}
+nav{background:#1f2a44;color:#c9d3ea;padding:18px 14px}nav b{color:#fff;display:block;font-size:17px;margin-bottom:16px}
+nav a{display:flex;justify-content:space-between;gap:8px;white-space:nowrap;padding:7px 10px;border-radius:8px;color:inherit;text-decoration:none;cursor:pointer}nav a.on{background:#33426b;color:#fff}
+main{padding:22px;max-width:760px}
+form{background:#fff;border:1px solid #d8dde6;border-radius:12px;overflow:hidden}
+.row{display:flex;gap:10px;align-items:center;padding:10px 16px;border-bottom:1px solid #e8ebf0}.row label{width:58px;color:#667085;font-size:13px}
+input,textarea,select{font:inherit;border:0;outline:0;flex:1;min-width:0;background:none}textarea{display:block;width:100%;min-height:170px;padding:14px 16px;resize:vertical}
+.bar{display:flex;gap:8px;align-items:center;padding:12px 16px;background:#f7f8fa;border-top:1px solid #e8ebf0;position:relative;flex-wrap:wrap}
+button{font:600 14px inherit;border-radius:8px;border:1px solid #c9d0dc;background:#fff;padding:8px 14px;cursor:pointer}
+button.pri{background:#2b59c3;border-color:#2b59c3;color:#fff}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #2b59c3;outline-offset:2px}
+.split{display:flex}.split .pri:first-child{border-radius:8px 0 0 8px}.split .pri:last-child{border-radius:0 8px 8px 0;border-left-color:#5279d6;padding:8px 10px}
+.menu{position:absolute;bottom:54px;left:16px;background:#fff;border:1px solid #d8dde6;border-radius:10px;box-shadow:0 8px 24px rgba(20,30,60,.16);padding:6px;min-width:240px}
+.menu button{display:flex;justify-content:space-between;width:100%;border:0;text-align:left;font-weight:500}.menu button:hover{background:#eef2fb}.menu small{color:#667085}
+.when{display:flex;gap:8px;align-items:center;padding:8px 10px;border-top:1px solid #e8ebf0;margin-top:4px}.when input{min-width:170px;border:1px solid #c9d0dc;border-radius:6px;padding:5px 8px}
+.note{margin:14px 0 0;padding:10px 14px;border-radius:10px;background:#e2f3e9;color:#1d6a45;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.note button{padding:4px 10px;font-size:13px}[hidden]{display:none!important}
+@media(max-width:600px){.app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}nav{display:flex;gap:6px;align-items:center;padding:10px 12px;overflow:auto}nav b{margin:0 8px 0 0}main{padding:12px}}
+</style></head><body><div class="app">
+<nav><b>PostBox</b><a class="on">Compose</a><a>Inbox <span>12</span></a><a>Scheduled <span id="n">2</span></a><a>Sent</a></nav>
+<main><form id="f">
+<div class="row"><label for="to">To</label><input id="to" type="email" required value="ben@example.test"></div>
+<div class="row"><label for="su">Subject</label><input id="su" required value="Notes for the morning"></div>
+<textarea aria-label="Message">Ben, here are the notes. Read them before the 09:30 call.
+
+Ann</textarea>
+<div class="bar"><button class="pri" id="send">Send now</button><label for="sel" style="color:#667085;font-size:13px">or send</label>
+<select id="sel" style="flex:0 1 auto;border:1px solid #c9d0dc;border-radius:8px;padding:8px 10px;background:#fff"><option value="">now</option><option>tomorrow, 09:00</option><option>Monday, 09:00</option><option value="pick">at a time I pick…</option></select>
+<input type="datetime-local" id="dt" aria-label="Pick a time" hidden style="flex:0 1 auto;border:1px solid #c9d0dc;border-radius:8px;padding:7px 10px;background:#fff"><button type="button" style="margin-left:auto">Save draft</button></div></form>
+<div class="note" id="note" hidden><span id="msg"></span><button type="button" id="undo">Cancel it</button></div>
+</main></div><script>
+var f=document.getElementById('f'),note=document.getElementById('note'),msg=document.getElementById('msg'),n=document.getElementById('n'),at=null;
+function done(t){msg.textContent=t;note.hidden=false}
+f.addEventListener('submit',function(e){e.preventDefault();if(at){n.textContent=+n.textContent+1;done('Scheduled for '+at+'. It is in Scheduled until then.')}else done('Sent to '+document.getElementById('to').value+'.')});
+document.getElementById('undo').addEventListener('click',function(){if(confirm('Cancel this message? It goes back to Drafts.')){note.hidden=true;if(at){n.textContent=+n.textContent-1;at=null;if(window.reset)reset()}}});
+var sel=document.getElementById('sel'),dt=document.getElementById('dt'),send=document.getElementById('send');
+function reset(){sel.value='';dt.hidden=true;send.textContent='Send now'}
+function upd(){dt.hidden=sel.value!=='pick';at=sel.value==='pick'?(dt.value?dt.value.replace('T',', '):null):(sel.value||null);send.textContent=at?'Schedule':'Send now'}
+sel.addEventListener('change',upd);dt.addEventListener('change',upd);
+</script></body></html>
