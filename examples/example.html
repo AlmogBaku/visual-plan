@@ -329,7 +329,11 @@ window.PLAN = {"title":"Send Later in PostBox","status":{"badge":"open","text":"
   var P = null;
 
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
-  function tag(cls, text) { return '<span class="tag ' + esc(cls) + '">' + esc(text || cls) + '</span>'; }
+  function tag(cls, text, p) { return '<span class="tag ' + esc(cls) + '"' + pa(p) + '>' + esc(text || cls) + '</span>'; }
+  // Every text on the page that comes from one plan field carries the path of that field: data-p="blocks[1].nodes.api.one".
+  function pa(p) { return p ? ' data-p="' + esc(p) + '"' : ''; }
+  function pk(base, k) { return /^[A-Za-z_$][\w$]*$/.test(k) ? (base ? base + '.' + k : k) : base + '["' + String(k).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"]'; }
+  function sp(p, html) { return p && html ? '<span' + pa(p) + '>' + html + '</span>' : html; }
   function el(html) { var t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; }
   var store = { picks: {}, comments: {}, struck: {}, quotes: [] };
   function save() { try { localStorage.setItem('visual-plan:' + P.title, JSON.stringify(store)); } catch (e) {} }
@@ -345,7 +349,7 @@ window.PLAN = {"title":"Send Later in PostBox","status":{"badge":"open","text":"
   }
   function card(key, inner, label) { return '<div class="card">' + commentBtn(key, label || strip(inner).slice(0, 60)) + inner + '</div>'; }
   function strip(h) { var t = document.createElement('div'); t.innerHTML = h; return (t.textContent || '').replace(/\s+/g, ' ').trim(); }
-  function list(items) { return '<ul>' + items.map(function (i) { return '<li>' + nl(i) + '</li>'; }).join('') + '</ul>'; }
+  function list(items, p) { return '<ul>' + items.map(function (i, n) { return '<li' + (p ? pa(p + '[' + n + ']') : '') + '>' + nl(i) + '</li>'; }).join('') + '</ul>'; }
   // A newline the author writes in a text field is a line break on the page. Not inside <pre> or <svg>, and not
   // next to a block tag, so HTML written over several lines renders as before.
   var BLOCKTAG = '(?:p|div|ul|ol|li|table|tr|td|th|dl|dt|dd|h[1-6]|section|pre|br|tbody|thead|tfoot|caption|blockquote|details|summary|figure|hr)\\b';
@@ -362,54 +366,55 @@ window.PLAN = {"title":"Send Later in PostBox","status":{"badge":"open","text":"
     var title = b.title || KIND_TITLES[b.kind] || '';
     var fold = b.fold != null ? b.fold : !!FOLDED[b.kind] && P.profile !== 'explainer';
     var count = (b.rows || b.cards || b.items || b.risks || []).length;
-    var h = '<section class="block" id="' + esc(id) + '">' + (fold ? '<details class="fold"><summary><h2 class="sec">' + title + '</h2><span class="sum">' + (b.summary || (count ? count + ' inside' : '')) + '</span></summary>' : (title ? '<h2 class="sec">' + title + '</h2>' : '')) + (b.sub ? '<p class="sub">' + nl(b.sub) + '</p>' : '');
+    var bp = 'blocks[' + i + ']', tp = b.title ? pa(bp + '.title') : '';
+    var h = '<section class="block" id="' + esc(id) + '">' + (fold ? '<details class="fold"><summary><h2 class="sec"' + tp + '>' + title + '</h2><span class="sum"' + (b.summary ? pa(bp + '.summary') : '') + '>' + (b.summary || (count ? count + ' inside' : '')) + '</span></summary>' : (title ? '<h2 class="sec"' + tp + '>' + title + '</h2>' : '')) + (b.sub ? '<p class="sub"' + pa(bp + '.sub') + '>' + nl(b.sub) + '</p>' : '');
     switch (b.kind) {
       case 'today':
-        h += '<details class="fold"><summary><h3>' + esc(b.label || 'How it works today') + '</h3><span class="sum">' + b.items.length + ' places in the code</span></summary>' + card(id, list(b.items), 'How it works today') + '</details>';
+        h += '<details class="fold"><summary><h3' + (b.label ? pa(bp + '.label') : '') + '>' + esc(b.label || 'How it works today') + '</h3><span class="sum">' + b.items.length + ' places in the code</span></summary>' + card(id, list(b.items, bp + '.items'), 'How it works today') + '</details>';
         break;
       case 'map':
         h += '<div class="crumbs" id="crumbs"></div><div class="stage"><div id="overview"><button type="button" class="fitbtn" aria-pressed="false">Enlarge</button><div class="ov" data-scroll="scroll sideways →"></div><div class="hint">' +
-             (b.legend || []).map(function (k) { return '<span class="key"><i class="' + esc(k[0]) + '"></i>' + esc(k[1]) + '</span>'; }).join('') +
-             '<span class="how">Click a box to zoom in.</span>' + (b.note ? '<span>' + nl(b.note) + '</span>' : '') + '</div></div><div class="detail" id="detail" hidden></div></div>' +
-             (b.story ? '<div class="story">' + (b.story.lead ? '<p class="lead">' + nl(b.story.lead) + '</p>' : '') + '<ol>' + b.story.steps.map(function (st) { return '<li><button type="button" class="step" data-go="' + esc(st.node) + '"><b>' + esc(N[st.node].title) + '</b><span>' + nl(st.text) + '</span><i>zoom in →</i></button></li>'; }).join('') + '</ol></div>' :
-             b.walkthrough ? '<p class="sub" style="margin-top:10px"><b>In two lines:</b> ' + nl(b.walkthrough) + '</p>' : '');
+             (b.legend || []).map(function (k, j) { return '<span class="key"><i class="' + esc(k[0]) + '"></i>' + sp(bp + '.legend[' + j + '][1]', esc(k[1])) + '</span>'; }).join('') +
+             '<span class="how">Click a box to zoom in.</span>' + (b.note ? '<span' + pa(bp + '.note') + '>' + nl(b.note) + '</span>' : '') + '</div></div><div class="detail" id="detail" hidden></div></div>' +
+             (b.story ? '<div class="story">' + (b.story.lead ? '<p class="lead"' + pa(bp + '.story.lead') + '>' + nl(b.story.lead) + '</p>' : '') + '<ol>' + b.story.steps.map(function (st, j) { return '<li><button type="button" class="step" data-go="' + esc(st.node) + '"><b' + pa(np(st.node) + '.title') + '>' + esc(N[st.node].title) + '</b><span' + pa(bp + '.story.steps[' + j + '].text') + '>' + nl(st.text) + '</span><i>zoom in →</i></button></li>'; }).join('') + '</ol></div>' :
+             b.walkthrough ? '<p class="sub" style="margin-top:10px"><b>In two lines:</b> ' + sp(bp + '.walkthrough', nl(b.walkthrough)) + '</p>' : '');
         break;
       case 'terms':
         h += '<div class="termflow">' + (b.cards || []).map(function (c, j) {
-          return (j ? '<span class="sep" aria-hidden="true">→</span>' : '') + '<div class="tcard">' + commentBtn(id + '/term/' + j, c.term) + '<span class="term ' + esc(c.cls || 'car') + '">' + esc(c.term) + '</span><b class="tt">' + c.title + '</b><p>' + nl(c.text) + '</p>' + (c.example ? '<p class="ex">' + nl(c.example) + '</p>' : '') + '</div>';
+          return (j ? '<span class="sep" aria-hidden="true">→</span>' : '') + '<div class="tcard">' + commentBtn(id + '/term/' + j, c.term) + '<span class="term ' + esc(c.cls || 'car') + '"' + pa(bp + '.cards[' + j + '].term') + '>' + esc(c.term) + '</span><b class="tt"' + pa(bp + '.cards[' + j + '].title') + '>' + c.title + '</b><p' + pa(bp + '.cards[' + j + '].text') + '>' + nl(c.text) + '</p>' + (c.example ? '<p class="ex"' + pa(bp + '.cards[' + j + '].example') + '>' + nl(c.example) + '</p>' : '') + '</div>';
         }).join('') + '</div>';
-        if (b.extra && b.extra.length) h += '<div class="grid2" style="margin-top:14px">' + b.extra.map(function (x, j) { return card(id + '/' + j, '<h3>' + x.title + '</h3><p>' + nl(x.html) + '</p>', strip(x.title)); }).join('') + '</div>';
+        if (b.extra && b.extra.length) h += '<div class="grid2" style="margin-top:14px">' + b.extra.map(function (x, j) { return card(id + '/' + j, '<h3' + pa(bp + '.extra[' + j + '].title') + '>' + x.title + '</h3><p' + pa(bp + '.extra[' + j + '].html') + '>' + nl(x.html) + '</p>', strip(x.title)); }).join('') + '</div>';
         break;
       case 'traces':
         if (b.calls) h += renderCalls(b.calls, id + '/calls'); // a trace can be cards alone
-        if (b.cards && b.cards.length) h += '<div class="grid2"' + (b.calls ? ' style="margin-top:14px"' : '') + '>' + b.cards.map(function (c, j) { return card(id + '/' + j, '<h3>' + (c.badge ? tag(c.badge) : '') + c.title + '</h3><p>' + nl(c.html) + '</p>', strip(c.title)); }).join('') + '</div>';
+        if (b.cards && b.cards.length) h += '<div class="grid2"' + (b.calls ? ' style="margin-top:14px"' : '') + '>' + b.cards.map(function (c, j) { return card(id + '/' + j, '<h3>' + (c.badge ? tag(c.badge) : '') + sp(bp + '.cards[' + j + '].title', c.title) + '</h3><p' + pa(bp + '.cards[' + j + '].html') + '>' + nl(c.html) + '</p>', strip(c.title)); }).join('') + '</div>';
         break;
       case 'constraints':
         h += '<div class="tblwrap"><table class="deftable"><tr><th style="width:34%">Constraint</th><th style="width:20%">Applied by</th><th>Keep, or flag</th><th class="ccol"></th></tr>' +
-             b.rows.map(function (r, k) { return '<tr><td>' + nl(r.value) + '</td><td>' + nl(r.by) + '</td><td>' + (r.badge ? tag(r.badge) : '') + nl(r.text) + '</td><td class="ccol">' + commentBtn(id + '/row/' + k, strip(r.value)) + '</td></tr>'; }).join('') + '</table></div>';
+             b.rows.map(function (r, k) { return '<tr><td' + pa(bp + '.rows[' + k + '].value') + '>' + nl(r.value) + '</td><td' + pa(bp + '.rows[' + k + '].by') + '>' + nl(r.by) + '</td><td>' + (r.badge ? tag(r.badge) : '') + sp(bp + '.rows[' + k + '].text', nl(r.text)) + '</td><td class="ccol">' + commentBtn(id + '/row/' + k, strip(r.value)) + '</td></tr>'; }).join('') + '</table></div>';
         break;
       case 'data':
-        h += '<div class="grid2">' + b.cards.map(function (c, j) { return card(id + '/' + j, '<h3>' + (c.badge ? tag(c.badge) : '') + c.title + '</h3>' + nl(c.html), strip(c.title)); }).join('') + '</div>';
+        h += '<div class="grid2">' + b.cards.map(function (c, j) { return card(id + '/' + j, '<h3>' + (c.badge ? tag(c.badge) : '') + sp(bp + '.cards[' + j + '].title', c.title) + '</h3>' + sp(bp + '.cards[' + j + '].html', nl(c.html)), strip(c.title)); }).join('') + '</div>';
         break;
       case 'decisions':
-        h += renderDecisions(b, id);
+        h += renderDecisions(b, id, bp);
         break;
       case 'risks':
         // either list can be absent: a plan with risks and no reader-visible change writes only risks
-        h += '<div class="grid2">' + (b.risks && b.risks.length ? card(id + '/risks', '<h3>Risks</h3>' + list(b.risks), 'Risks') : '') + (b.changes && b.changes.length ? card(id + '/changes', '<h3>Behaviour changes</h3>' + list(b.changes), 'Behaviour changes') : '') + '</div>';
+        h += '<div class="grid2">' + (b.risks && b.risks.length ? card(id + '/risks', '<h3>Risks</h3>' + list(b.risks, bp + '.risks'), 'Risks') : '') + (b.changes && b.changes.length ? card(id + '/changes', '<h3>Behaviour changes</h3>' + list(b.changes, bp + '.changes'), 'Behaviour changes') : '') + '</div>';
         break;
       case 'scope':
-        h += (b.inside && b.inside.length ? '<div class="grid2">' + card(id + '/in', '<h3>Also in this plan</h3>' + list(b.inside), 'Also in this plan') + card(id + '/out', '<h3>Not in this plan</h3>' + list(b.outside), 'Not in this plan') + '</div>' : card(id + '/out', '<h3>Not in this plan</h3>' + list(b.outside), 'Not in this plan'));
+        h += (b.inside && b.inside.length ? '<div class="grid2">' + card(id + '/in', '<h3>Also in this plan</h3>' + list(b.inside, bp + '.inside'), 'Also in this plan') + card(id + '/out', '<h3>Not in this plan</h3>' + list(b.outside, bp + '.outside'), 'Not in this plan') + '</div>' : card(id + '/out', '<h3>Not in this plan</h3>' + list(b.outside, bp + '.outside'), 'Not in this plan'));
         break;
       case 'design':
         var dopts = b.options && b.options.length ? b.options : [{ label: b.file, srcdoc: b.srcdoc }];
-        h += card(id, '<div class="dbar">' + (dopts.length > 1 ? '<div class="seg" data-seg="opt">' + dopts.map(function (o, k) { return '<button type="button" aria-pressed="' + (k === 0) + '" data-k="' + k + '">' + esc(o.label) + '</button>'; }).join('') + '</div>' : '<h3>' + esc(dopts[0].label || '') + '</h3>') +
+        h += card(id, '<div class="dbar">' + (dopts.length > 1 ? '<div class="seg" data-seg="opt">' + dopts.map(function (o, k) { return '<button type="button" aria-pressed="' + (k === 0) + '" data-k="' + k + '"' + (b.options && b.options.length ? pa(bp + '.options[' + k + '].label') : '') + '>' + esc(o.label) + '</button>'; }).join('') + '</div>' : '<h3>' + esc(dopts[0].label || '') + '</h3>') +
              '<div class="seg" data-seg="w">' + [['390px', 'Phone'], ['820px', 'Tablet'], ['', 'Full']].map(function (w) { return '<button type="button" aria-pressed="' + (w[0] === '') + '" data-w="' + w[0] + '">' + w[1] + '</button>'; }).join('') + '</div><button type="button" class="dfull">Full size</button></div>' +
              '<div class="dwrap" data-b="' + i + '"><iframe class="design" sandbox="allow-scripts allow-forms allow-modals" title="' + esc(b.title || 'Design reference') + '" srcdoc="' + esc(dopts[0].srcdoc || '') + '"></iframe></div>', 'Design reference'); break;
       case 'reused':
-        h += card(id, list(b.items), 'Reused'); break;
+        h += card(id, list(b.items, bp + '.items'), 'Reused'); break;
       default:
-        h += '<div class="grid2' + (b.wide ? ' wide' : '') + '">' + (b.cards || []).map(function (c, j) { return card(id + '/' + j, (c.title ? '<h3>' + c.title + '</h3>' : '') + nl(c.html), strip(c.title || '')); }).join('') + '</div>';
+        h += '<div class="grid2' + (b.wide ? ' wide' : '') + '">' + (b.cards || []).map(function (c, j) { return card(id + '/' + j, (c.title ? '<h3' + pa(bp + '.cards[' + j + '].title') + '>' + c.title + '</h3>' : '') + sp(bp + '.cards[' + j + '].html', nl(c.html)), strip(c.title || '')); }).join('') + '</div>';
     }
     return h + (fold ? '</details>' : '') + '</section>';
   }
@@ -436,21 +441,21 @@ window.PLAN = {"title":"Send Later in PostBox","status":{"badge":"open","text":"
   }
 
   /* ---------- decisions ---------- */
-  function renderDecisions(b, id) {
+  function renderDecisions(b, id, bp) {
     var h = '';
     if (b.settled && b.settled.length) {
       h += '<details class="fold"><summary><h3 class="openhead">' + tag('settled') + b.settled.length + ' decisions taken</h3><span class="sum">what each follows from, and what was considered</span></summary><div class="tblwrap"><table class="deftable"><tr><th style="width:38%">Decision</th><th style="width:26%">Follows from</th><th>Considered</th><th class="ccol"></th></tr>' +
-           b.settled.map(function (r, k) { return '<tr><td>' + nl(r.decision) + '</td><td>' + nl(r.from) + '</td><td>' + (nl(r.considered) || '—') + '</td><td class="ccol">' + commentBtn(id + '/settled/' + k, strip(r.decision).slice(0, 60)) + '</td></tr>'; }).join('') + '</table></div></details>';
+           b.settled.map(function (r, k) { return '<tr><td' + pa(bp + '.settled[' + k + '].decision') + '>' + nl(r.decision) + '</td><td' + pa(bp + '.settled[' + k + '].from') + '>' + nl(r.from) + '</td><td' + (nl(r.considered) ? pa(bp + '.settled[' + k + '].considered') : '') + '>' + (nl(r.considered) || '—') + '</td><td class="ccol">' + commentBtn(id + '/settled/' + k, strip(r.decision).slice(0, 60)) + '</td></tr>'; }).join('') + '</table></div></details>';
     }
     if (b.open && b.open.length) {
       h += '<h3 class="openhead">Open decisions · ' + b.open.length + '</h3><p class="sub">Click an option to see its details. Press <b>Choose</b> to answer. The first option is the recommendation.</p>';
       b.open.forEach(function (d, n) {
-        var pick = store.picks[d.id];
-        h += '<div class="dec" id="d-' + esc(d.id) + '" data-dec="' + esc(d.id) + '">' + commentBtn('decision/' + d.id, 'Decision ' + (n + 1) + ' · ' + strip(d.title)) + '<h3>' + tag(pick != null ? 'answered' : 'open') + (n + 1) + ' · ' + d.title + '</h3><p class="ctx">' + nl(d.context).replace(/(?:\s|<br>)*<b>(Why now|Known|Affected)/g, '<br><b>$1') + '</p><div class="opts">';
+        var pick = store.picks[d.id], op = bp + '.open[' + n + ']';
+        h += '<div class="dec" id="d-' + esc(d.id) + '" data-dec="' + esc(d.id) + '">' + commentBtn('decision/' + d.id, 'Decision ' + (n + 1) + ' · ' + strip(d.title)) + '<h3>' + tag(pick != null ? 'answered' : 'open') + (n + 1) + ' · ' + sp(op + '.title', d.title) + '</h3><p class="ctx"' + pa(op + '.context') + '>' + nl(d.context).replace(/(?:\s|<br>)*<b>(Why now|Known|Affected)/g, '<br><b>$1') + '</p><div class="opts">';
         d.options.forEach(function (o, i) {
-          var chosen = pick === i;
-          h += '<button type="button" class="opt" data-i="' + i + '" aria-expanded="' + (i === 0 && pick == null) + '">' + (i === 0 ? tag('recommended') : '') + o.label + (chosen ? '<span class="pick">✓ your answer</span>' : '') + '</button>' +
-               '<div class="optd' + ((i === 0 && pick == null) || chosen ? ' show' : '') + '"><dl><dt>How</dt><dd>' + nl(o.how) + '</dd><dt>Gains</dt><dd>' + nl(o.gains) + '</dd><dt>Costs</dt><dd>' + nl(o.costs) + '</dd><dt>Effort / risk</dt><dd>' + nl(o.effort) + '</dd><dt>Reversible?</dt><dd>' + nl(o.reversible) + '</dd></dl><button type="button" class="btn choose" data-i="' + i + '">' + (chosen ? 'Chosen · undo' : 'Choose this option') + '</button></div>';
+          var chosen = pick === i, oo = op + '.options[' + i + ']';
+          h += '<button type="button" class="opt" data-i="' + i + '" aria-expanded="' + (i === 0 && pick == null) + '">' + (i === 0 ? tag('recommended') : '') + sp(oo + '.label', o.label) + (chosen ? '<span class="pick">✓ your answer</span>' : '') + '</button>' +
+               '<div class="optd' + ((i === 0 && pick == null) || chosen ? ' show' : '') + '"><dl><dt>How</dt><dd' + pa(oo + '.how') + '>' + nl(o.how) + '</dd><dt>Gains</dt><dd' + pa(oo + '.gains') + '>' + nl(o.gains) + '</dd><dt>Costs</dt><dd' + pa(oo + '.costs') + '>' + nl(o.costs) + '</dd><dt>Effort / risk</dt><dd' + pa(oo + '.effort') + '>' + nl(o.effort) + '</dd><dt>Reversible?</dt><dd' + pa(oo + '.reversible') + '>' + nl(o.reversible) + '</dd></dl><button type="button" class="btn choose" data-i="' + i + '">' + (chosen ? 'Chosen · undo' : 'Choose this option') + '</button></div>';
         });
         h += '</div></div>';
       });
@@ -461,12 +466,13 @@ window.PLAN = {"title":"Send Later in PostBox","status":{"badge":"open","text":"
   }
 
   /* ---------- map and nodes ---------- */
-  var mapBlock = null, N = {}, parentOf = {}, current = null, decBlock = null, openDecs = [];
+  var mapBlock = null, mapPath = '', N = {}, parentOf = {}, current = null, decBlock = null, openDecs = [];
   function init() {
     try { var saved = localStorage.getItem('visual-plan:' + P.title); if (saved) store = JSON.parse(saved); } catch (e) {}
     if (!store.quotes) store.quotes = [];
     mapBlock = P.blocks.filter(function (b) { return b.kind === 'map'; })[0];
     N = mapBlock ? mapBlock.nodes : {};
+    mapPath = mapBlock ? 'blocks[' + P.blocks.indexOf(mapBlock) + '].nodes' : '';
     if (mapBlock) Object.keys(N).forEach(function (id) {
       var n = N[id];
       Object.keys(n.children || {}).forEach(function (k) { parentOf[n.children[k]] = id; });
@@ -479,26 +485,27 @@ window.PLAN = {"title":"Send Later in PostBox","status":{"badge":"open","text":"
     openDecs = decBlock && decBlock.open ? decBlock.open : [];
   }
 
-  function partsHtml(view) {
+  function np(id) { return pk(mapPath, id); }
+  function partsHtml(view, vp) {
     var h = '<div class="flow">';
     view.parts.forEach(function (p, i) {
       if (i) h += '<span class="sep" aria-hidden="true">→</span>';
-      h += '<button type="button" class="node ' + esc(p[0]) + '" data-n="' + esc(p[1]) + '" aria-pressed="false"><b>' + esc(p[1]) + '</b><small>' + esc(p[2] || '') + '</small></button>';
+      h += '<button type="button" class="node ' + esc(p[0]) + '" data-n="' + esc(p[1]) + '" aria-pressed="false"><b' + pa(vp + '.parts[' + i + '][1]') + '>' + esc(p[1]) + '</b><small' + (p[2] ? pa(vp + '.parts[' + i + '][2]') : '') + '>' + esc(p[2] || '') + '</small></button>';
     });
     return h + '</div>';
   }
-  function machineHtml(view) {
+  function machineHtml(view, vp) {
     var h = '<div class="machine">';
     (view.grid || [view.states.map(function (s) { return s[0]; })]).forEach(function (row) {
       h += '<div class="mgrid" style="grid-template-columns:repeat(' + row.length + ',minmax(0,1fr))">';
-      row.forEach(function (sid) { var st = view.states.filter(function (s) { return s[0] === sid; })[0]; h += st ? '<button type="button" class="mstate" data-n="' + esc(sid) + '"><b>' + esc(sid) + '</b>' + esc(st[1]) + '</button>' : '<span></span>'; });
+      row.forEach(function (sid) { var st = view.states.filter(function (s) { return s[0] === sid; })[0], si = view.states.indexOf(st); h += st ? '<button type="button" class="mstate" data-n="' + esc(sid) + '"><b' + pa(vp + '.states[' + si + '][0]') + '>' + esc(sid) + '</b>' + sp(vp + '.states[' + si + '][1]', esc(st[1])) + '</button>' : '<span></span>'; });
       h += '</div>';
     });
-    h += '<ul class="marrows">' + (view.arrows || []).map(function (a) { return '<li data-from="' + esc(a[0]) + '">' + esc(a[0]) + ' → ' + esc(a[1]) + (a[2] ? ' : ' + esc(a[2]) : '') + '</li>'; }).join('') + '</ul></div>';
+    h += '<ul class="marrows">' + (view.arrows || []).map(function (a, ai) { return '<li data-from="' + esc(a[0]) + '">' + sp(vp + '.arrows[' + ai + '][0]', esc(a[0])) + ' → ' + sp(vp + '.arrows[' + ai + '][1]', esc(a[1])) + (a[2] ? ' : ' + sp(vp + '.arrows[' + ai + '][2]', esc(a[2])) : '') + '</li>'; }).join('') + '</ul></div>';
     return h;
   }
-  function tableHtml(view) {
-    return '<div class="tblwrap"><table class="deftable"><tr>' + view.columns.map(function (c) { return '<th>' + c + '</th>'; }).join('') + '</tr>' + view.rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + nl(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table></div>';
+  function tableHtml(view, vp) {
+    return '<div class="tblwrap"><table class="deftable"><tr>' + view.columns.map(function (c, ci) { return '<th' + pa(vp + '.columns[' + ci + ']') + '>' + c + '</th>'; }).join('') + '</tr>' + view.rows.map(function (r, ri) { return '<tr>' + r.map(function (c, ci) { return '<td' + pa(vp + '.rows[' + ri + '][' + ci + ']') + '>' + nl(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table></div>';
   }
   function fitTitle(title, w, h) {
     var words = String(title).replace(/ ([·:—-])(?= |$)/g, '\u00a0$1').split(/ +/), best = { lines: [title], size: Math.min(w * 0.88 / (title.length * 0.6), h * 0.46) };
@@ -508,54 +515,55 @@ window.PLAN = {"title":"Send Later in PostBox","status":{"badge":"open","text":"
     }
     best.size = Math.min(best.size, 36); return best;
   }
-  function boxSvg(b, node) {
+  function boxSvg(b, node, vp, k) {
     var cls = b.cls || (node && node.cls) || 'code', title = b.title || (node ? node.title : b.part) || '', sub = b.sub != null ? b.sub : (node && node.sub) || '';
     var subs = String(sub).split('\n').filter(Boolean), w = b.w || 150, h = b.h || (subs.length > 1 ? 96 : 72);
     var titleY = subs.length ? b.y + Math.max(24, (h - 15 * subs.length - 4) / 2 + 8) : b.y + h / 2 + 5;
+    var bq = vp + '.boxes[' + k + ']', tq = pa(title ? (b.title ? bq + '.title' : node ? np(b.node) + '.title' : bq + '.part') : ''), sq = pa(b.sub != null ? bq + '.sub' : node && node.sub ? np(b.node) + '.sub' : '');
     var attr = b.node ? ' data-go="' + esc(b.node) + '"' : ' data-n="' + esc(b.part) + '"';
     var g = '<g class="nd"' + attr + ' tabindex="0" role="button" aria-label="' + esc(b.node ? 'Open: ' + title : title) + '">';
     g += '<rect class="' + esc(cls) + '" x="' + b.x + '" y="' + b.y + '" width="' + w + '" height="' + h + '" rx="12"' + (b.dashed ? ' stroke-dasharray="6 4"' : '') + '/>';
-    g += '<text x="' + (b.x + w / 2) + '" y="' + titleY + '" text-anchor="middle" class="t" font-weight="700" font-size="15">' + esc(title) + '</text>';
-    subs.forEach(function (line, i) { g += '<text x="' + (b.x + w / 2) + '" y="' + (titleY + 19 + i * 15) + '" text-anchor="middle" class="m" font-size="12">' + esc(line) + '</text>'; });
+    g += '<text x="' + (b.x + w / 2) + '" y="' + titleY + '" text-anchor="middle" class="t"' + tq + ' font-weight="700" font-size="15">' + esc(title) + '</text>';
+    subs.forEach(function (line, i) { g += '<text x="' + (b.x + w / 2) + '" y="' + (titleY + 19 + i * 15) + '" text-anchor="middle" class="m"' + (subs.length === 1 ? sq : '') + ' font-size="12">' + esc(line) + '</text>'; });
     var ft = fitTitle(title, w, h), fy = b.y + h / 2 + ft.size * 0.35 - (ft.lines.length - 1) * ft.size * 0.55;
-    g += '<text class="tf" text-anchor="middle" font-weight="700" font-size="' + ft.size.toFixed(1) + '">' + ft.lines.map(function (l, k) { return '<tspan x="' + (b.x + w / 2) + '" y="' + (fy + k * ft.size * 1.1).toFixed(1) + '">' + esc(l) + '</tspan>'; }).join('') + '</text>';
+    g += '<text class="tf"' + (ft.lines.length === 1 ? tq : '') + ' text-anchor="middle" font-weight="700" font-size="' + ft.size.toFixed(1) + '">' + ft.lines.map(function (l, k) { return '<tspan x="' + (b.x + w / 2) + '" y="' + (fy + k * ft.size * 1.1).toFixed(1) + '">' + esc(l) + '</tspan>'; }).join('') + '</text>';
     if (b.node) g += '<text x="' + (b.x + w - 8) + '" y="' + (b.y + 14) + '" text-anchor="end" class="zoom">+</text>';
     return g + '</g>';
   }
   var markerSeq = 0;
-  function diagramSvg(view) {
+  function diagramSvg(view, vp) {
     var mid = 'ah-' + (++markerSeq);
     if (!view.boxes) return String(view.svg).replace(/id="ah"/g, 'id="' + mid + '"').replace(/url\(#ah\)/g, 'url(#' + mid + ')');
-    var inner = String(view.svg || '').replace(/url\(#ah\)/g, 'url(#' + mid + ')') + view.boxes.map(function (b) { return boxSvg(b, b.node ? N[b.node] : null); }).join('');
+    var inner = String(view.svg || '').replace(/url\(#ah\)/g, 'url(#' + mid + ')') + view.boxes.map(function (b, k) { return boxSvg(b, b.node ? N[b.node] : null, vp, k); }).join('');
     return '<svg viewBox="' + esc(view.viewBox || '0 0 1000 400') + '" role="img" aria-label="' + esc(view.label || 'diagram') + '"><defs><marker id="' + mid + '" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="arrowhead"/></marker></defs>' + inner + '</svg>';
   }
-  function viewHtml(view, key) {
+  function viewHtml(view, key, vp) {
     if (!view) return '';
-    if (view.type === 'diagram') return '<button type="button" class="fitbtn" aria-pressed="false">Enlarge</button><div class="diag" data-scroll="scroll sideways →">' + diagramSvg(view) + '</div>';
-    if (view.type === 'parts') return partsHtml(view);
+    if (view.type === 'diagram') return '<button type="button" class="fitbtn" aria-pressed="false">Enlarge</button><div class="diag" data-scroll="scroll sideways →">' + diagramSvg(view, vp) + '</div>';
+    if (view.type === 'parts') return partsHtml(view, vp);
     if (view.type === 'calls') return renderCalls(view.text, key);
-    if (view.type === 'machine') return machineHtml(view);
-    if (view.type === 'table') return tableHtml(view);
+    if (view.type === 'machine') return machineHtml(view, vp);
+    if (view.type === 'table') return tableHtml(view, vp);
     return '';
   }
-  function portHtml(label, p, dirWord) {
-    return '<div class="port"><h4>' + label + '</h4><ul>' + p.items.map(function (i) { return '<li>' + nl(i) + '</li>'; }).join('') + '</ul><div class="meta"><b>' + dirWord + '</b> ' + nl(p.from || p.to) + '</div>' + (p.how ? '<div class="meta"><b>How</b> ' + nl(p.how) + '</div>' : '') + '</div>';
+  function portHtml(label, p, dirWord, pp) {
+    return '<div class="port"><h4>' + label + '</h4><ul>' + p.items.map(function (i, n) { return '<li' + pa(pp + '.items[' + n + ']') + '>' + nl(i) + '</li>'; }).join('') + '</ul><div class="meta"><b>' + dirWord + '</b> ' + sp(p.from ? pp + '.from' : p.to ? pp + '.to' : '', nl(p.from || p.to)) + '</div>' + (p.how ? '<div class="meta"><b>How</b> ' + sp(pp + '.how', nl(p.how)) + '</div>' : '') + '</div>';
   }
   function siblings(id) { var p = parentOf[id]; return Object.keys(N).filter(function (k) { return parentOf[k] === p && k !== mapBlock.root; }); }
 
   function renderDetail(id) {
     current = id;
-    var c = N[id], detail = document.getElementById('detail'), h = '';
-    h += '<div class="dt-head"><div><div class="badges">' + (c.badges || []).map(function (b) { return '<span class="bdg ' + esc(b[0]) + '">' + (b[1] ? '<b>' + esc(b[1]) + '</b>' : '') + esc(b[2]) + '</span>'; }).join('') + '</div>';
-    h += '<h2>' + esc(c.title) + '</h2></div><div class="dt-actions">' + commentBtn('node/' + id, strip(c.title)) + '<button class="btn" type="button" data-back>← Back</button></div></div>';
-    if (c.one) h += '<p class="one">' + nl(c.one) + '</p>';
+    var c = N[id], nid = np(id), detail = document.getElementById('detail'), h = '';
+    h += '<div class="dt-head"><div><div class="badges">' + (c.badges || []).map(function (b, j) { return '<span class="bdg ' + esc(b[0]) + '">' + (b[1] ? '<b' + pa(nid + '.badges[' + j + '][1]') + '>' + esc(b[1]) + '</b>' : '') + sp(nid + '.badges[' + j + '][2]', esc(b[2])) + '</span>'; }).join('') + '</div>';
+    h += '<h2' + pa(nid + '.title') + '>' + esc(c.title) + '</h2></div><div class="dt-actions">' + commentBtn('node/' + id, strip(c.title)) + '<button class="btn" type="button" data-back>← Back</button></div></div>';
+    if (c.one) h += '<p class="one"' + pa(nid + '.one') + '>' + nl(c.one) + '</p>';
     var hasPorts = c['in'] || c.out;
-    h += '<div class="io' + (hasPorts ? '' : ' noports') + '">' + (c['in'] ? portHtml('Input', c['in'], 'From') : '') +
-         '<div class="inside"><div class="cap">Inside · click a part to read about it</div>' + viewHtml(c.view, 'node/' + id) + '<div class="note" id="note" hidden></div></div>' +
-         (c.out ? portHtml('Output', c.out, 'To') : '') + '</div>';
-    if (c.example) h += '<div class="cols"><div><div class="lbl">' + esc(c.exampleLabel || 'Example') + '</div><div class="box"><pre>' + esc(c.example) + '</pre></div></div></div>';
+    h += '<div class="io' + (hasPorts ? '' : ' noports') + '">' + (c['in'] ? portHtml('Input', c['in'], 'From', nid + '.in') : '') +
+         '<div class="inside"><div class="cap">Inside · click a part to read about it</div>' + viewHtml(c.view, 'node/' + id, nid + '.view') + '<div class="note" id="note" hidden></div></div>' +
+         (c.out ? portHtml('Output', c.out, 'To', nid + '.out') : '') + '</div>';
+    if (c.example) h += '<div class="cols"><div><div class="lbl"' + (c.exampleLabel ? pa(nid + '.exampleLabel') : '') + '>' + esc(c.exampleLabel || 'Example') + '</div><div class="box"><pre' + pa(nid + '.example') + '>' + esc(c.example) + '</pre></div></div></div>';
     var sib = siblings(id), i = sib.indexOf(id);
-    if (sib.length > 1) { var prev = sib[(i - 1 + sib.length) % sib.length], next = sib[(i + 1) % sib.length]; h += '<div class="nav"><button type="button" class="btn" data-go="' + esc(prev) + '">← ' + esc(N[prev].title) + '</button><button type="button" class="btn" data-go="' + esc(next) + '">' + esc(N[next].title) + ' →</button></div>'; }
+    if (sib.length > 1) { var prev = sib[(i - 1 + sib.length) % sib.length], next = sib[(i + 1) % sib.length]; h += '<div class="nav"><button type="button" class="btn" data-go="' + esc(prev) + '">← ' + sp(np(prev) + '.title', esc(N[prev].title)) + '</button><button type="button" class="btn" data-go="' + esc(next) + '">' + sp(np(next) + '.title', esc(N[next].title)) + ' →</button></div>'; }
     detail.innerHTML = h;
     var note = detail.querySelector('#note');
     function show(name) {
@@ -565,7 +573,7 @@ window.PLAN = {"title":"Send Later in PostBox","status":{"badge":"open","text":"
       if (text == null) { note.hidden = true; return; }
       var child = (c.children || {})[name];
       note.hidden = false;
-      note.innerHTML = '<b>' + esc(name) + '.</b> ' + nl(text) + (child && N[child] ? '<div><button type="button" class="btn go" data-go="' + esc(child) + '">Open: ' + esc(N[child].title) + ' →</button></div>' : '');
+      note.innerHTML = '<b>' + esc(name) + '.</b> ' + sp(pk(nid + '.notes', name), nl(text)) + (child && N[child] ? '<div><button type="button" class="btn go" data-go="' + esc(child) + '">Open: ' + sp(np(child) + '.title', esc(N[child].title)) + ' →</button></div>' : '');
       bindGo(note);
     }
     var first = detail.querySelector('[data-n]');
@@ -578,8 +586,8 @@ window.PLAN = {"title":"Send Later in PostBox","status":{"badge":"open","text":"
   function crumbs(id) {
     var c = document.getElementById('crumbs'); if (!c) return;
     var chain = []; var cur = id; while (cur && cur !== mapBlock.root) { chain.unshift(cur); cur = parentOf[cur]; }
-    var h = '<button type="button" data-home>' + esc(N[mapBlock.root].title || 'Overview') + '</button>';
-    chain.forEach(function (k, i) { h += '<span>›</span>' + (i === chain.length - 1 ? '<span>' + esc(N[k].title) + '</span>' : '<button type="button" data-go="' + esc(k) + '">' + esc(N[k].title) + '</button>'); });
+    var h = '<button type="button" data-home' + (N[mapBlock.root].title ? pa(np(mapBlock.root) + '.title') : '') + '>' + esc(N[mapBlock.root].title || 'Overview') + '</button>';
+    chain.forEach(function (k, i) { h += '<span>›</span>' + (i === chain.length - 1 ? '<span' + pa(np(k) + '.title') + '>' + esc(N[k].title) + '</span>' : '<button type="button" data-go="' + esc(k) + '"' + pa(np(k) + '.title') + '>' + esc(N[k].title) + '</button>'); });
     c.innerHTML = h; c.querySelector('[data-home]').onclick = goHome; bindGo(c);
   }
   function markStep(id) {
@@ -612,7 +620,7 @@ window.PLAN = {"title":"Send Later in PostBox","status":{"badge":"open","text":"
   function renderMap() {
     if (!mapBlock) return;
     var root = N[mapBlock.root];
-    var ov = document.querySelector('#overview .ov'); ov.innerHTML = root.view && root.view.type === 'diagram' ? diagramSvg(root.view) : '';
+    var ov = document.querySelector('#overview .ov'); ov.innerHTML = root.view && root.view.type === 'diagram' ? diagramSvg(root.view, np(mapBlock.root) + '.view') : '';
     ov.querySelectorAll('[data-go]').forEach(function (g) { g.setAttribute('tabindex', '0'); g.setAttribute('role', 'button'); g.onclick = function () { openDirect(g.getAttribute('data-go')); }; g.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDirect(g.getAttribute('data-go')); } }; });
     crumbs(null);
   }
@@ -799,11 +807,11 @@ window.PLAN = {"title":"Send Later in PostBox","status":{"badge":"open","text":"
     P = window.PLAN;
     if (!P) { document.body.innerHTML = '<p style="padding:24px">No plan data: window.PLAN is missing.</p>'; return; }
     init();
-    var h = '<div class="wrap"><h1>' + esc(P.title) + (P.status ? (openDecs.length ? '<a class="tag ' + esc(P.status.badge) + '" href="#decisions">' + esc(P.status.text) + '</a>' : tag(P.status.badge, P.status.text)) : '') + '</h1>';
-    if (P.opening) h += '<p class="opening">' + nl(P.opening) + '</p>';
-    if (P.done) h += '<p class="done"><b>Done when</b> ' + nl(P.done) + '</p>';
-    if (P.examples && P.examples.length) h += '<div class="exstrip" role="note"><b>Examples on this page.</b> ' + nl(P.examplesNote) + P.examples.map(function (e) { return '<span class="exb"><b>' + esc(e.name) + '</b>' + nl(e.text) + '</span>'; }).join('') + '</div>';
-    if (P.blocks.length > 4) h += '<nav class="toc" aria-label="Sections">' + P.blocks.map(function (b, i) { var id = b.id || b.kind + (b.kind === 'section' ? i : ''); var label = b.title && b.kind === 'section' ? b.title : (TOC_TITLES[b.kind] || b.title || b.kind); if (b.kind === 'decisions' && openDecs.length) label += ' · ' + openDecs.length + ' open'; return '<a href="#' + esc(id) + '">' + esc(label) + '</a>'; }).join('') + '</nav>';
+    var h = '<div class="wrap"><h1>' + sp('title', esc(P.title)) + (P.status ? (openDecs.length ? '<a class="tag ' + esc(P.status.badge) + '" href="#decisions"' + pa('status.text') + '>' + esc(P.status.text) + '</a>' : tag(P.status.badge, P.status.text, 'status.text')) : '') + '</h1>';
+    if (P.opening) h += '<p class="opening"' + pa('opening') + '>' + nl(P.opening) + '</p>';
+    if (P.done) h += '<p class="done"><b>Done when</b> ' + sp('done', nl(P.done)) + '</p>';
+    if (P.examples && P.examples.length) h += '<div class="exstrip" role="note"><b>Examples on this page.</b> ' + sp('examplesNote', nl(P.examplesNote)) + P.examples.map(function (e, j) { return '<span class="exb"><b' + pa('examples[' + j + '].name') + '>' + esc(e.name) + '</b>' + sp('examples[' + j + '].text', nl(e.text)) + '</span>'; }).join('') + '</div>';
+    if (P.blocks.length > 4) h += '<nav class="toc" aria-label="Sections">' + P.blocks.map(function (b, i) { var id = b.id || b.kind + (b.kind === 'section' ? i : ''); var label = b.title && b.kind === 'section' ? b.title : (TOC_TITLES[b.kind] || b.title || b.kind); if (b.kind === 'decisions' && openDecs.length) label += ' · ' + openDecs.length + ' open'; return '<a href="#' + esc(id) + '"' + (b.kind === 'section' && b.title ? pa('blocks[' + i + '].title') : '') + '>' + esc(label) + '</a>'; }).join('') + '</nav>';
     h += P.blocks.map(renderBlock).join('');
     h += '<section class="block" id="qlist" hidden></section></div>';
     h += '<button type="button" class="qbtn" id="qbtn" hidden aria-label="Comment on the selected text" title="Comment on the selected text"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M3 4h14v9H9l-4 3v-3H3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button>';
