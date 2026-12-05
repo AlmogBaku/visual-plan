@@ -147,10 +147,7 @@
     try { var saved = localStorage.getItem('visual-plan:' + P.title); if (saved) store = JSON.parse(saved); } catch (e) {}
     ['picks', 'other', 'comments', 'struck', 'edits', 'sent'].forEach(function (k) { if (!store[k] || typeof store[k] !== 'object') store[k] = {}; });
     Object.keys(store.picks).forEach(function (k) { if (store.picks[k] === 'other' && !store.other[k]) delete store.picks[k]; });   // an Other answer is its text
-    // a comment on selected text from an older page has no id and no path: it gets an id, and stays without a highlight
-    var fixed = false; store.quotes = (store.quotes || []).filter(function (q) { return q && q.quote; });
-    store.quotes.forEach(function (q) { if (!q.id) { q.id = newId(); fixed = true; } if (q.text == null) q.text = ''; });
-    if (fixed) save();
+    store.quotes = (store.quotes || []).filter(function (q) { return q && q.quote && q.id; });
     P.blocks.forEach(function (b, i) { blockIds[b.id || b.kind + (b.kind === 'section' ? i : '')] = i; });
     mapBlock = P.blocks.filter(function (b) { return b.kind === 'map'; })[0];
     N = mapBlock ? mapBlock.nodes : {};
@@ -166,7 +163,6 @@
     decBlock = P.blocks.filter(function (b) { return b.kind === 'decisions'; })[0];
     openDecs = decBlock && decBlock.open ? decBlock.open : [];
     orderPlan();
-    adoptQuotes();
     loadBase();
   }
 
@@ -414,16 +410,6 @@
 
   // Page order: each plan field gets its place in the data; the top level, a block and a node list their keys in the order the page shows them.
   var TOP = ['title', 'status', 'opening', 'done', 'examplesNote', 'examples', 'blocks'], BLOCKFIRST = ['title', 'summary', 'sub', 'label'], NODEFIRST = ['badges', 'title', 'one', 'in', 'view', 'notes', 'out', 'exampleLabel', 'example'];
-  // A comment that an earlier build saved has no field path: find its words in the plan, so it can jump and show its mark.
-  function adoptQuotes() {
-    var paths = Object.keys(VALS).filter(function (p) { return !/(\.svg|\.kind|\.file|\.srcdoc|\.cls|\.type)$|^retired|^profile$/.test(p); }).sort(function (a, b) { return ORDER[a] - ORDER[b]; }), fixed = false;
-    store.quotes.forEach(function (q) {
-      if (q.path || !q.quote) return;
-      var words = String(q.quote).replace(/…$/, '').replace(/\s+/g, ' ').trim(); if (!words) return;
-      for (var i = 0; i < paths.length; i++) if (strip(VALS[paths[i]]).indexOf(words) >= 0) { q.path = paths[i]; q.quote = words; q.occ = 0; fixed = true; break; }
-    });
-    if (fixed) save();
-  }
   function orderPlan() {
     var seq = 0;
     (function walk(v, path) {
@@ -521,13 +507,17 @@
     var nr = rangeOf(m, i, j);
     if (nr.compareBoundaryPoints(Range.START_TO_START, r) || nr.compareBoundaryPoints(Range.END_TO_END, r)) s.setBaseAndExtent(nr.startContainer, nr.startOffset, nr.endContainer, nr.endOffset);
     var quote = m.text.slice(i, j), path = field ? field.getAttribute('data-p') : '';
-    if (!path && quote.length > 240) quote = quote.slice(0, 240) + '…';
+    if (!path && quote.length > 240) quote = quote.slice(0, 240).replace(/\s*\S*$/, '') + '…';   // cut between words
     var rects = nr.getClientRects();
     return { quote: quote, where: whereOf(nr.startContainer), path: path, occ: path ? occOf(m.text, quote, i) : 0, field: field, editable: editable(field), model: m, i: i, j: j, rect: rects.length ? rects[rects.length - 1] : nr.getBoundingClientRect(), sx: window.scrollX, sy: window.scrollY };
   }
 
   /* marks: the pristine HTML of each field, an edit's redline, a comment's highlight */
   function capture(e) { var p = e.getAttribute('data-p'), h = e.innerHTML; pristine.set(e, h); if (!firstHtml.has(p)) firstHtml.set(p, h); }
+  // the field as the plan has it now, also when the page does not show it
+  function fieldText(p) { var t = pristineText(p), d; if (t == null && VALS[p] != null) { d = document.createElement('div'); d.innerHTML = nl(VALS[p]); t = textModel(d).text; } return t; }
+  // an edit is stale when the agent changed its field: the redline no longer says what the page says
+  function stale(p) { var ed = store.edits[p], t = ed ? fieldText(p) : null; return t != null && t !== ed.was; }
   function pristineText(p) {
     if (!firstText.has(p)) { if (!firstHtml.has(p)) return null; var d = document.createElement('div'); d.innerHTML = firstHtml.get(p); firstText.set(p, textModel(d).text); }
     return firstText.get(p);
@@ -574,7 +564,7 @@
   // paint one field from its pristine HTML and the store: the redline of its edit, then the highlights of its comments
   function paint(e) {
     if (!pristine.has(e)) capture(e);
-    var p = e.getAttribute('data-p'), ed = store.edits[p], svg = e.namespaceURI === SVGNS, t = e;
+    var p = e.getAttribute('data-p'), ed = stale(p) ? null : store.edits[p], svg = e.namespaceURI === SVGNS, t = e;
     e.innerHTML = pristine.get(e);
     if (ed) {
       // an SVG text keeps its positioned tspan: the redline goes inside it
@@ -594,7 +584,7 @@
     all.forEach(function (e) { if (!pristine.has(e)) capture(e); var p = e.getAttribute('data-p'); if (store.edits[p] || marked[p]) paint(e); });
     markChanges(root);
   }
-  function quoteFound(q) { var ed = store.edits[q.path], t = ed ? ed.now : pristineText(q.path); return t == null || occAt(t, q.quote, q.occ || 0) >= 0; }
+  function quoteFound(q) { var ed = stale(q.path) ? null : store.edits[q.path], t = ed ? ed.now : pristineText(q.path); return t == null || occAt(t, q.quote, q.occ || 0) >= 0; }
 
   /* edits: select, then type */
   // An edit starts from a selection inside one editable field: the Edit button, or a key typed over the selection.
@@ -649,7 +639,7 @@
     // a comment on a whole part, from an older page: it can no longer be made, but it is kept, shown, edited, removed and sent
     Object.keys(store.comments).forEach(function (k) { if (store.comments[k]) out.push({ id: 'c:' + k, kind: 'comment', where: labelOf(k), text: store.comments[k], at: keyPath(k), sub: -2 }); });
     store.quotes.forEach(function (q) { out.push({ id: 'q:' + q.id, kind: 'comment', where: q.where, quote: q.quote, text: q.text, at: q.path, sub: q.path ? Math.max(0, occAt(strip(VALS[q.path] || ''), q.quote, q.occ || 0)) : 0, gone: !!q.path && !quoteFound(q) }); });
-    Object.keys(store.edits).forEach(function (p) { out.push({ id: 'e:' + p, kind: 'edit', path: p, where: store.edits[p].where || p, ed: store.edits[p], at: p, sub: -1 }); });
+    Object.keys(store.edits).forEach(function (p) { out.push({ id: 'e:' + p, kind: 'edit', path: p, where: store.edits[p].where || p, ed: store.edits[p], at: p, sub: -1, gone: stale(p) }); });
     Object.keys(store.struck).forEach(function (k) {
       if (!store.struck[k]) return;
       var h = k.split('#'), at = keyPath(h[0]); at = ORDER[at + '.view.text'] != null ? at + '.view.text' : at;
@@ -682,7 +672,6 @@
     if (id.charAt(0) === 'c') store.comments[k] = v; else if ((q = quoteById(k))) q.text = v;
     save();
   }
-  function clearSent() { entries().filter(function (x) { return x.sent; }).forEach(function (x) { removeEntry(x.id); }); refresh(); }
 
   /* the review pane */
   function openPane(on, keep) {
@@ -706,13 +695,13 @@
     var cp = changed() ? changeParts() : null;
     // a section is its title, its count and its one action; the agent's changes are a list, the reader's entries are cards
     if (cp && (cp.list.length || cp.gone.length)) {
-      h += '<div class="rv-sh"><h3 class="rv-sec">What the agent changed' + (cp.list.length ? ' · ' + cp.list.length : '') + '</h3><button type="button" class="btn ghost rv-seen" data-seen>Mark as seen</button></div><div class="rv-chgs">' + cp.list.map(function (x) {
+      h += '<div class="rv-sh"><h3 class="rv-sec">What the agent changed' + (cp.list.length ? ' · ' + cp.list.length : '') + '</h3></div><div class="rv-chgs">' + cp.list.map(function (x) {
         return '<div class="rv-e rv-chg" data-e="' + esc(x.id) + '"><div class="rv-h"><span class="tag rv-k ' + (x.k === 'new' ? 'chg-new">added' : 'chg">changed') + '</span><button type="button" class="rv-go" title="Show it on the page">' + esc(x.where) + '</button></div>' + changeBody(x) + '</div>';
       }).join('') + cp.gone.map(function (g) {
         return '<div class="rv-e rv-gone"><div class="rv-h"><span class="tag rv-k rmd">removed</span><span class="rv-go">' + esc(g.where) + '</span></div><p class="rv-diff"><del class="rl">' + esc(g.text) + '</del></p></div>';
       }).join('') + '</div>';
     }
-    h += '<div class="rv-sh"><h3 class="rv-sec">What you wrote' + (list.length ? ' · ' + list.length : '') + '</h3>' + (list.some(function (x) { return x.sent; }) ? '<button type="button" class="btn ghost rv-clear" data-clear>Clear sent</button>' : '') + '</div>';
+    h += '<div class="rv-sh"><h3 class="rv-sec">What you wrote' + (list.length ? ' · ' + list.length : '') + '</h3>' + '</div>';
     if (!list.length) h += '<p class="rv-empty">Nothing yet. Select words on the page, then choose Comment or Edit.</p>';
     h += list.map(function (x) {
       var what = x.kind === 'struck' ? 'struck row' : x.kind;
@@ -989,8 +978,6 @@
       var t = e.target.closest('button, .rv-e'), row = t && t.closest('.rv-e'); if (!t) return;
       if (t.classList.contains('rv-close')) openPane(false);
       else if (t.hasAttribute('data-dgo')) jumpDec(t.getAttribute('data-dgo'));
-      else if (t.hasAttribute('data-clear')) clearSent();
-      else if (t.hasAttribute('data-seen')) { advanceBase(); refresh(); }
       else if (!row || !row.hasAttribute('data-e') || e.target.closest('textarea')) return;
       else if (t.hasAttribute('data-rm')) { removeEntry(row.getAttribute('data-e')); refresh(); }
       else if (t.hasAttribute('data-ed')) editText(row, row.getAttribute('data-e'));
@@ -1045,7 +1032,7 @@
       st = 'Every decision is settled';
       acts = [['lock', 'Lock design', 'ok']];
     } else {
-      st = 'Comment on any part';
+      st = 'Select any words to comment or edit';
       acts = [['send', verb + ' comments', 'off']];
     }
     // what the agent changed comes first: on a phone it is the way to find the changes
@@ -1124,15 +1111,14 @@
     h += '<div class="qpop" id="qpop" hidden><blockquote class="qq"><span></span></blockquote><textarea aria-label="Your comment on the selected text" placeholder="What should change, or what is unclear"></textarea><div class="row"><button type="button" class="btn pri" data-q="add">Add comment</button><button type="button" class="btn" data-q="cancel">Cancel</button></div></div>';
     h += '<div class="bar" id="bar"><span class="state"></span><span class="sent" id="sent" role="status"></span><button type="button" class="btn rvbtn" id="rvbtn" aria-controls="review" aria-expanded="false">Review</button><span class="acts"></span></div>';
     h += '<aside class="review" id="review" aria-label="Your review" hidden><div class="rv-head"><h2>Your review</h2><button type="button" class="rv-close" aria-label="Close your review"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div><div class="rv-body"></div></aside>';
-    h += '<div class="sheet" id="sheet"><div class="pane"><h2>Your response</h2><p class="sub">Copy this text and paste it in the chat. Your answers and struck rows are decisions; your comments are feedback.</p><textarea readonly aria-label="Your response, as text to paste in the chat"></textarea><div class="row"><button type="button" class="btn pri" id="copy">Copy response</button><button type="button" class="btn" id="close">Close</button><span class="sub" id="copied"></span></div></div></div>';
+    h += '<div class="sheet" id="sheet"><div class="pane"><h2>Your response</h2><p class="sub">Copy this text and paste it in the chat. Your answers, edits and struck rows are decisions; your comments are feedback.</p><textarea readonly aria-label="Your response, as text to paste in the chat"></textarea><div class="row"><button type="button" class="btn pri" id="copy">Copy response</button><button type="button" class="btn" id="close">Close</button><span class="sub" id="copied"></span></div></div></div>';
     document.body.innerHTML = h;
     renderMap(); bindStory();
     bindCalls(document); bindDecisions(document); bindGo(document);
     decorate(document);
     // an edit that the agent applied is done: the field now reads as the reader wrote it
     Object.keys(store.edits).forEach(function (p) {
-      var t = pristineText(p), d; if (t == null && VALS[p] != null) { d = document.createElement('div'); d.innerHTML = nl(VALS[p]); t = textModel(d).text; }
-      if (t === store.edits[p].now) { delete store.edits[p]; delete store.sent['e:' + p]; paintPath(p); save(); }
+      if (fieldText(p) === store.edits[p].now) { delete store.edits[p]; delete store.sent['e:' + p]; paintPath(p); save(); }
     });
     bindReview(); if (store.pane) openPane(true, true);
     document.getElementById('chgrail').onclick = function (e) { var b = e.target.closest('[data-h]'); if (b) openChange(b.getAttribute('data-h')); };
