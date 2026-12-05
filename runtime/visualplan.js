@@ -507,7 +507,7 @@
     var nr = rangeOf(m, i, j);
     if (nr.compareBoundaryPoints(Range.START_TO_START, r) || nr.compareBoundaryPoints(Range.END_TO_END, r)) s.setBaseAndExtent(nr.startContainer, nr.startOffset, nr.endContainer, nr.endOffset);
     var quote = m.text.slice(i, j), path = field ? field.getAttribute('data-p') : '';
-    if (!path && quote.length > 240) quote = quote.slice(0, 240).replace(/\s*\S*$/, '') + '…';   // cut between words
+    if (!path && quote.length > 240) quote = (quote.slice(0, 240).replace(/\s*\S*$/, '') || quote.slice(0, 240)) + '…';   // cut between words
     var rects = nr.getClientRects();
     return { quote: quote, where: whereOf(nr.startContainer), path: path, occ: path ? occOf(m.text, quote, i) : 0, field: field, editable: editable(field), model: m, i: i, j: j, rect: rects.length ? rects[rects.length - 1] : nr.getBoundingClientRect(), sx: window.scrollX, sy: window.scrollY };
   }
@@ -693,7 +693,7 @@
     }).join('') + '</ol>';
     // what the agent changed: read only, not part of the response
     var cp = changed() ? changeParts() : null;
-    // a section is its title, its count and its one action; the agent's changes are a list, the reader's entries are cards
+    // a section is its title and its count; the agent's changes are a list, the reader's entries are cards
     if (cp && (cp.list.length || cp.gone.length)) {
       h += '<div class="rv-sh"><h3 class="rv-sec">What the agent changed' + (cp.list.length ? ' · ' + cp.list.length : '') + '</h3></div><div class="rv-chgs">' + cp.list.map(function (x) {
         return '<div class="rv-e rv-chg" data-e="' + esc(x.id) + '"><div class="rv-h"><span class="tag rv-k ' + (x.k === 'new' ? 'chg-new">added' : 'chg">changed') + '</span><button type="button" class="rv-go" title="Show it on the page">' + esc(x.where) + '</button></div>' + changeBody(x) + '</div>';
@@ -701,7 +701,7 @@
         return '<div class="rv-e rv-gone"><div class="rv-h"><span class="tag rv-k rmd">removed</span><span class="rv-go">' + esc(g.where) + '</span></div><p class="rv-diff"><del class="rl">' + esc(g.text) + '</del></p></div>';
       }).join('') + '</div>';
     }
-    h += '<div class="rv-sh"><h3 class="rv-sec">What you wrote' + (list.length ? ' · ' + list.length : '') + '</h3>' + '</div>';
+    h += '<div class="rv-sh"><h3 class="rv-sec">What you wrote' + (list.length ? ' · ' + list.length : '') + '</h3></div>';
     if (!list.length) h += '<p class="rv-empty">Nothing yet. Select words on the page, then choose Comment or Edit.</p>';
     h += list.map(function (x) {
       var what = x.kind === 'struck' ? 'struck row' : x.kind;
@@ -783,7 +783,7 @@
     Object.keys(B).forEach(function (p) { if (B[p] && B[p] !== T[p] && !inT[wild(p) + '\n' + B[p]] && !(CHG[p] && CHG[p].k === 'chg')) GONE.push(p); });
     BTEXT = B;
   }
-  // the reader sent, copied or saw it all: the page as it is now is the new baseline, and its marks go
+  // the reader sent or copied: the page as it is now is the new baseline, and its marks go
   function advanceBase() {
     if (!BASE) return;
     BASE = textSnap(); try { localStorage.setItem(baseKey(), JSON.stringify(BASE)); } catch (e) {}
