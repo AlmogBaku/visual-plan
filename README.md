@@ -14,7 +14,7 @@
 
 [Features](#features) • [Installation](#installation) • [Usage](#usage) • [How it works](#how-it-works) • [Example](#example)
 
-![A visual plan: the overview map, a zoom into one box, and the open decisions](docs/demo.gif)
+![A visual plan: the map and a zoom into one box, a working mockup, three decisions answered with a comment, the answers sent to the agent, and the revised page locked](docs/demo.gif)
 
 </div>
 
@@ -27,15 +27,33 @@ the lock, as a separate document.
 ## Features
 
 - **Zoomable map of the target design.** One overview diagram; click a box to zoom in (map → zoom → detail), with input, inside, output, and one real example at each level.
+- **A working mockup, when the change has a screen.** Each option is a live page inside the plan, with a tab for each option and a switch for phone, tablet and full width. You use it, then answer.
 - **Only your decisions, as controls.** Each open decision has its context, one-line options with the recommendation first, and a panel per option (how, gains, costs, effort, reversible). Nothing is preselected.
 - **Select, then comment or edit.** Select any text; a small toolbar offers Comment and, on a plan field, Edit. A comment stays on the text as a highlight. An edit is typed in place and shows as a redline.
 - **Your review pane.** One collapsible pane lists your decisions, comments, and edits in page order. Jump from an entry to its place, and back; change or remove entries there.
-- **Send and Lock.** One button returns every pick, "Other…" answer, edit, struck row, and comment as a single markdown message. Sent entries stay on the page, greyed, and are not sent twice. The Lock button appears only when no decision is open and nothing is unsent.
+- **Send and Lock.** A bar at the bottom says where you are ("2 of 3 decisions to answer", with a link to the next one) and holds the one action that fits: send your answers, send your comments, or lock the design. It returns every pick, "Other…" answer, edit, struck row, and comment as a single markdown message. Sent entries stay on the page, greyed, and are not sent twice. Lock appears only when no decision is open and nothing is unsent, and it takes a second tap.
 - **What the agent changed.** When a revised page loads, new and changed parts carry a mark in the margin, and a count in the bar steps through them. A changed part can show its earlier text; removed parts are listed in the pane.
 - **Plain words, linted.** Prose follows ASD-STE100 Simplified Technical English, and the pack checks it, along with "no code in the plan", retired terms; it also reports the page's size and its change since the last pack, and warns when the page grows while the design does not, so a brief does not bloat across edit rounds.
 - **Built in a subagent.** The page builder writes, packs, and lints the page in its own context and returns only a path and the open decisions, so your main session stays clean.
 - **One file.** The output is one self-contained `plan.html`: no build, no framework, nothing fetched to show it. It works wherever it is opened.
 - **Design, not tasks.** Built around the target state. No task lists, no code sketches, no who-does-what.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/mockup.png" alt="A working mockup inside the plan, with a tab for each option and a width switch"></td>
+<td width="50%"><img src="docs/review.png" alt="Three answered decisions and one comment, listed in the review pane, with Send answers in the bar"></td>
+</tr>
+<tr>
+<td><b>A mockup you can use.</b> One tab for each option, at phone, tablet or full width.</td>
+<td><b>Your review.</b> Every answer and comment in one pane, and one button to send them.</td>
+</tr>
+<tr>
+<td colspan="2"><img src="docs/lock.png" alt="The revised page with its changed parts marked, and the bar asking for one more tap to lock"></td>
+</tr>
+<tr>
+<td colspan="2"><b>The lock.</b> The revised page marks what changed. Locking takes a second tap, and the bar says so.</td>
+</tr>
+</table>
 
 ## Installation
 
@@ -122,8 +140,8 @@ runtime/                  visualplan.css, visualplan.js, and pack.mjs (lint + co
 
 ## Example
 
-`examples/` holds a full synthetic plan: **Send later** for a made-up mail app, PostBox, with two open
-decisions. Pack it and open it:
+`examples/` holds a full synthetic plan: **Send later** for a made-up mail app, PostBox, with three open
+decisions and two working mockups. Pack it and open it:
 
 ```bash
 node runtime/pack.mjs examples/example.yaml
