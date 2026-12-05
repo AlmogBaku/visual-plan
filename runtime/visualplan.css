@@ -278,6 +278,25 @@ svg .nd.pulse { animation: none; } svg .nd.pulse rect { stroke-width: 3.2; }
 .rv-ta { display: block; width: 100%; min-height: 64px; margin-top: 6px; font: 14px var(--body); padding: 6px 8px; border: 1px solid var(--accent); border-radius: 8px; background: var(--surface); color: var(--fg); resize: vertical; }
 .rv-empty { color: var(--muted); margin: 0; }
 .rv-clear { margin-top: 4px; }
+/* what the agent changed: a bar in the margin left of the changed text (amber changed, green new), a dot on a box or a part
+   that holds a change, a tag on a fold that holds one; a bar is a button that opens its change in the pane */
+.chgrail { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.chg-bar { position: absolute; z-index: 3; margin: 0; padding: 0; border: 0; border-radius: 4px; background: none; cursor: pointer; }
+.chg-bar::before { content: ''; position: absolute; left: var(--bx); top: var(--by); width: 3px; height: var(--bh); border-radius: 2px; background: var(--warn); }
+.chg-bar.chg-new::before { background: var(--code); }
+.chg-bar:hover::before, .chg-bar:focus-visible::before { left: calc(var(--bx) - 1px); width: 5px; }
+.chg-bar:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+svg .chg-dot { fill: var(--warn); stroke: var(--surface); stroke-width: 3; } svg .chg-dot.chg-new { fill: var(--code); }
+.node.chg-in, .mstate.chg-in, .seg button.chg-in { position: relative; }
+.chg-in::after { content: ''; position: absolute; top: -5px; right: -5px; width: 10px; height: 10px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 0 2px var(--surface); }
+.chg-in.chg-new::after { background: var(--code); } .seg button.chg-in::after { top: 3px; right: 3px; width: 7px; height: 7px; }
+.tag.chg-tag { border-color: var(--warn); background: none; color: var(--warn); }
+.bar .chgbtn { font: inherit; font-weight: 700; color: var(--warn); background: none; border: 0; border-radius: 4px; padding: 8px 0; margin: -8px 0; cursor: pointer; white-space: nowrap; }
+.bar .chgbtn::before { content: ''; display: inline-block; width: 3px; height: 1em; margin-right: 6px; border-radius: 2px; background: var(--warn); vertical-align: -0.15em; }
+.bar .chgbtn:hover { text-decoration: underline; }
+.rv-k.chg { color: var(--warn); border-color: var(--warn); } .rv-k.chg-new { color: var(--code); border-color: var(--code); }
+.rv-e.rv-gone, .rv-gone .rv-go { cursor: default; } .rv-e.rv-gone:hover { border-color: var(--line); } .rv-gone .rv-go:hover { color: var(--muted); text-decoration: none; }
+.rv-more { color: var(--muted); font-size: 13px; }
 .bar .rvbtn { margin-left: auto; } .bar .rvbtn ~ .acts { margin-left: 0; } .rvbtn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
 .bar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 10px; align-items: center; justify-content: flex-end; padding: 10px 18px; background: var(--surface); border-top: 1px solid var(--line); z-index: 5; font-size: 14px; color: var(--muted); }
 .bar .acts { display: flex; gap: 10px; margin-left: auto; } .bar .state a { color: var(--accent); } /* the second step of a lock looks like a different bar: amber where the first step is green, and the button asks for the tap */
@@ -324,6 +343,8 @@ details.fold[open] > summary { margin-bottom: 12px; }
   /* the state line takes the room the action leaves, and wraps; a confirmation gets its own row */
   .bar { gap: 6px 10px; padding-left: 12px; padding-right: 12px; flex-wrap: wrap; } .bar .btn { padding: 8px 12px; font-size: 13.5px; } .bar .acts { gap: 8px; } .bar .state { flex: 1 1 0; min-width: 11ch; font-size: 13px; line-height: 1.35; } .bar.confirm .state { flex-basis: 100%; }
   .bar .state .bn { display: none; }   /* the Review button carries the count on a phone */
+  .bar .chgbtn { padding: 13px 0; margin: -13px 0; }   /* a tap target of 44px */
+  .fitbtn + :not(.big) .chg-dot { r: 16px; stroke-width: 5; }
   /* a phone shows the mockup at the full width of the screen: the card bleeds to the edges, one toolbar row */
   /* a diagram fits the width, with box titles only, until the person enlarges it */
   .fitbtn { display: block; margin: 10px 12px 0 auto; font: 600 12.5px var(--body); color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 99px; padding: 5px 12px; cursor: pointer; }
@@ -340,7 +361,7 @@ details.fold[open] > summary { margin-bottom: 12px; }
   .deftable.stack td[data-l]::before { content: attr(data-l); display: block; font: 600 10.5px var(--mono); letter-spacing: .07em; text-transform: uppercase; color: var(--muted); margin-bottom: 1px; }
   /* the fold marker stays beside the title; the summary goes under it */
   details.fold > summary { display: grid; grid-template-columns: 12px minmax(0, 1fr); gap: 2px 12px; }
-  details.fold > summary .sum { grid-column: 2; }
+  details.fold > summary .sum, details.fold > summary .chg-tag { grid-column: 2; } details.fold > summary .chg-tag { justify-self: start; }
   /* the zoom puts Back first */
   .dt-head { flex-direction: column-reverse; gap: 8px; } .dt-actions { width: 100%; }
   .card:has(> .dwrap) { margin: 0 -18px; padding: 0; border-radius: 0; border-left: 0; border-right: 0; }
