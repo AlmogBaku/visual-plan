@@ -27,6 +27,9 @@ setup uses.
   after, what the person must decide, what is out. The map is the spine: the target state, with one real
   case followed through it, a step for each box. Decisions are one block: a reader who skips them still
   learns the design.
+- **It is written for a colleague** who knows the project but not everything about it. It is short and
+  clear, and it gives that reader the full picture. Say the fact, not the scene before it: "PostBox cannot
+  schedule messages", not "A person who writes at night wants the message to arrive in the morning".
 - **The story is open; the rest is folded or absent.** Evidence and reference fold to one line. A section
   that does not pass its test in `references/sections.md` is not written: fewer sections is the default,
   and YAGNI holds for the page as for the design.
@@ -137,11 +140,13 @@ A runtime without subagents does steps 2 to 5 inline.
    served page reloads itself within about 3 s; a page opened from disk cannot watch its file, so the
    hand-over says to refresh the tab.
 7. **While the page is open:** answer every question in chat first; an updated page is not an answer.
-   Edit on request, or for a routine fix, as a replacement (see *An edit round*). Ask, with the structured question tool and with context and
+   Edit on request, or for a routine fix, as a replacement (see *An edit round*). An Edit from the page
+   is the person's wording for one field: the builder replaces that field's value, restores its markup,
+   and repacks. An Other answer becomes a settled row with its reason, or a question in chat. Ask, with the structured question tool and with context and
    options, before adding a section or a mechanism. Recap after every publish: what changed, what is open.
-8. **The lock.** The page returns picked options, struck rows and comments as one markdown, which
-   reaches you from the page or pasted in chat. A person can take
-   an answer back before the lock. The Lock button appears only when no decision is open and the person has written nothing. At the lock,
+8. **The lock.** The page returns picks, Other answers, edits, struck rows and comments as one markdown,
+   which reaches you from the page or pasted in chat. A person can take
+   an answer back before the lock. The Lock button appears only when no decision is open and nothing is unsent. At the lock,
    save the final HTML where the calling skill says, or else beside the plan or the decision record in the
    repository, and hand over to the implementation-plan step.
 
@@ -152,7 +157,7 @@ A visual plan has two states, and the first is the one that matters.
 - **Open.** One or more decisions are open. Each one is presented as a question in full: the context
   (the problem, why now, what is known with file references, who is affected), then the options, one
   line each, the recommendation first and badged, none preselected, each option opening its panel (How,
-  Gains, Costs, Effort / risk, Reversible). The status badge counts the open decisions. This is how the
+  Gains, Costs, Effort / risk, Reversible), and an "Other…" row for the person's own answer. The status badge counts the open decisions. This is how the
   person wants to be asked: never "A or B?", always the context and the trade-off of each option, on
   the page and in chat alike. The page has no Lock button in this state.
 - **Locked.** No decision is open. Every decision is in the settled table with what it follows from and

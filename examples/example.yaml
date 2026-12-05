@@ -4,7 +4,7 @@ status:
   badge: open
   text: 3 decisions open
 opening: |-
-  A person who writes at night wants the message to arrive in the morning. PostBox cannot do that: the only way is to keep the draft and remember.
+  PostBox cannot schedule messages, the only way is to keep the draft and remember.
   This page is the design for <b>Send later</b>: the person picks a time, and PostBox sends the message at that time.
 retired:
   - deferred message
@@ -12,7 +12,7 @@ retired:
 blocks:
   - kind: today
     title: Today, Send means now
-    sub: PostBox has one send path. The message goes to the mail provider the moment the person presses Send, and the server never sends a draft.
+    sub: 'PostBox has one send path: the message goes to the mail provider when the person presses Send.'
     label: How sending works today
     items:
       - The composer posts the message to <code>POST /messages</code> (<code>server/src/messages/routes.ts:41</code>), which calls the mail provider at once and stores the result.
@@ -117,7 +117,7 @@ blocks:
         notes:
           Send later: A menu button beside Send. The presets are tomorrow 09:00, Monday 09:00, and a date picker. A time in the past is refused in the menu.
           pick a time: The time is stored in UTC with the zone of the person, so a message set for 09:00 is sent at 09:00 in that zone also after a zone change.
-          post: The composer calls <code>POST /scheduled</code> and closes. On a refusal (the limit, see decision 1) it shows the reason and keeps the draft open.
+          post: The composer calls <code>POST /scheduled</code> and closes. On a refusal (the limit, see decision 2) it shows the reason and keeps the draft open.
         example: |-
           Ann · draft to the team · Send later › tomorrow 09:00
           POST /scheduled {message, send_at: 2026-10-15T07:00:00Z, zone: Europe/Paris}
@@ -135,7 +135,7 @@ blocks:
             - rule
             - the limit
         one: |-
-          One route that saves the message with its time and refuses what must not be saved: a time in the past, a message over the limit of the person.
+          One route that saves the message with its time. It refuses a time in the past and a message over the limit.
           It never calls the provider.
         in:
           items:
@@ -157,14 +157,14 @@ blocks:
               - not in the past
             - - code
               - check the limit
-              - decision 1
+              - decision 2
             - - code
               - insert
               - status scheduled
         notes:
           check the time: A send time more than one minute in the past is refused with 422. One minute of tolerance covers the clock of the device.
-          check the limit: The count of rows of the person with status scheduled must stay under the limit. Decision 1 picks the limit. The refusal names the limit.
-          insert: One row with the message, the time, the zone and status scheduled. The same message id as a sent message would get, so the Sent folder later shows it with no change.
+          check the limit: The count of rows of the person with status scheduled must stay under the limit. Decision 2 picks the limit. The refusal names the limit.
+          insert: One row with the message, the time, the zone and status scheduled.
         example: 'Ben · 50 scheduled · POST /scheduled → 422 {reason: "limit of 50 scheduled messages"}'
         exampleLabel: Example (Ben)
         cls: code
@@ -177,7 +177,7 @@ blocks:
           - - data
             - table
             - scheduled_messages
-        one: 'One new table: one row for each scheduled message, with its time and its status. The worker claims rows from it, the folder reads it, the API inserts into it.'
+        one: 'One new table: one row for each scheduled message, with its time and its status.'
         in:
           items:
             - inserts from the API
@@ -226,7 +226,7 @@ blocks:
           - - ext
             - calls
             - the provider
-        one: A job that wakes each minute, claims the rows whose time has come, sends each one through the provider that exists, and marks it sent or failed. It is the only place that sends a scheduled message.
+        one: 'A job that runs each minute: it claims the due rows, sends each one through the mail provider, and marks it sent or failed.'
         in:
           items:
             - the due rows
@@ -266,7 +266,7 @@ blocks:
           send, mark
       send-loop:
         title: The send loop, with the retry branch
-        one: What the worker does for one claimed row. The retry branch is decision 2.
+        one: What the worker does for one claimed row. The retry branch is decision 3.
         view:
           type: diagram
           viewBox: 0 0 760 260
@@ -302,7 +302,7 @@ blocks:
               h: 44
             - part: retry
               cls: code
-              title: retry? · decision 2
+              title: retry? · decision 3
               x: 420
               'y': 170
               w: 310
@@ -318,12 +318,12 @@ blocks:
             <path d="M495 134 V168" class="arrow" marker-end="url(#ah)" stroke-dasharray="4 4"/>
             <path d="M420 200 H300 V96" class="arrow" marker-end="url(#ah)" stroke-dasharray="4 4"/>
             <text x="308" y="150" text-anchor="start" class="m sm">back to send, 5 minutes later</text>
-            <text x="20" y="248" class="m sm">dashed: the branch that decision 2 adds or removes</text>
+            <text x="20" y="248" class="m sm">dashed: the branch that decision 3 adds or removes</text>
         notes:
           claimed row: A row the claim statement returned. Its status is sending and claimed_at is now.
           send: 'The send function that exists, with a 10-second limit on the call. A refusal (4xx), a server error (5xx) and a timeout are all one outcome: not sent.'
           ok: Status sent, the provider id stored. The Sent folder shows the message from this moment.
-          refused: The error is stored on the row. What happens next is decision 2.
+          refused: The error is stored on the row. What happens next is decision 3.
           retry: 'Option A: the row goes back to scheduled with send_at five minutes later, three times at most, then failed. Option B: failed at once; the person sees it in the folder and can press Send now.'
       provider:
         title: 5 · Mail provider
@@ -331,7 +331,7 @@ blocks:
           - - ext
             - exists
             - not changed
-        one: The outside service that delivers mail. The send path uses it today through one function, and the worker uses the same function. Nothing here changes.
+        one: The outside service that delivers mail. The worker calls it through the same function as a direct send. Nothing here changes.
         in:
           items:
             - one message
@@ -481,7 +481,7 @@ blocks:
             reversible: Yes, the API does not change.
       - id: limit
         title: How many scheduled messages one person can hold
-        context: <b>Problem.</b> A person can schedule without end, and the worker sends everything that is due; a script could schedule thousands. <b>Why now:</b> the limit is checked in the API, so it must be known before the route is built. <b>Known:</b> the retry table that exists has no limit and has never had more than 300 rows for one person (<code>server/src/mail/worker.ts:12</code>); the heaviest user has 40 drafts. <b>Affected:</b> every person; support, who answers the refusal.
+        context: <b>Problem.</b> Nothing stops a script that schedules thousands of messages, and the worker sends all that is due. <b>Why now:</b> the limit is checked in the API, so it must be known before the route is built. <b>Known:</b> the retry table that exists has no limit and has never had more than 300 rows for one person (<code>server/src/mail/worker.ts:12</code>); the heaviest user has 40 drafts. <b>Affected:</b> every person; support, who answers the refusal.
         options:
           - label: A · 50 for each person
             how: One count query in the API before the insert; the composer shows the refusal.
@@ -497,7 +497,7 @@ blocks:
             reversible: Yes, one number.
       - id: retry
         title: Whether a failed send retries on its own
-        context: <b>Problem.</b> The provider refuses a send now and then (503, a timeout). A scheduled message that fails at 09:00 is seen by the person later, maybe hours later. <b>Why now:</b> the retry branch is in the send loop of the worker; building it later changes the loop. <b>Known:</b> the send path that exists retries 3 times, 5 minutes apart, from its own table (<code>server/src/mail/worker.ts:12</code>), and 2% of sends need a retry. <b>Affected:</b> every scheduled send; the folder, which shows failed messages.
+        context: <b>Problem.</b> The provider refuses some sends (503, a timeout), and the person sees the failure hours later. <b>Why now:</b> the retry branch is in the send loop of the worker; building it later changes the loop. <b>Known:</b> the send path that exists retries 3 times, 5 minutes apart, from its own table (<code>server/src/mail/worker.ts:12</code>), and 2% of sends need a retry. <b>Affected:</b> every scheduled send; the folder, which shows failed messages.
         options:
           - label: A · 3 retries, 5 minutes apart, then failed
             how: On a refusal the row goes back to scheduled with send_at five minutes later and a retry count; after 3, status failed.
@@ -514,7 +514,7 @@ blocks:
     title: Three decisions are yours
     sub: The design above holds for each answer. The answers set the place of the time picker, one limit, and one branch in the worker.
   - kind: constraints
-    sub: The settings the design takes from the send path that exists, and the ones it adds.
+    sub: The limits the design keeps from the send path, and the ones it adds.
     rows:
       - value: 100 rows for each worker run
         by: The claim query

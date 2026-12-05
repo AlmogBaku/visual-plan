@@ -172,28 +172,55 @@ the pack:
 
 ## The response
 
-The runtime adds a bar with a status line and one action: it sends the answers while decisions are
-open, sends the comments when the reader wrote some, and locks the design when nothing is open and
-nothing is written. A lock asks for a second tap before it goes. The response is one markdown block: every open
-decision with its pick, every comment, every struck call row. A reader comments on a part (each block and
-node has a comment control) or on any text they select (an icon shows under the selection); a comment on
-selected text carries the words in quotes:
+The runtime adds a bar with a status line and one action: it sends the response while the reader has
+something unsent, and locks the design when no decision is open and nothing is unsent. A lock asks for a
+second tap before it goes. The reader can do four things on the page:
 
-```
+- **Answer a decision.** Every open decision has an "Other…" row where the reader types their own
+  answer. It counts as answered.
+- **Comment.** The reader selects any text. The selection snaps to whole words, and a small toolbar shows
+  under it. **Comment** opens a note on those words, and the words stay highlighted.
+- **Edit.** Where the selection is one plan field (not a button, a diagram or a fold header), the toolbar
+  also offers **Edit**. The reader types over the selection: typing replaces it, Backspace deletes it,
+  Enter or leaving the paragraph keeps the edit, Escape cancels it. The page shows the result as a
+  redline: removed words struck, new words marked.
+- **Review.** "Your review" is a pane on the right (a drawer on a phone), opened from the bar. It lists
+  the decisions and everything the reader wrote, in page order. An entry jumps to its place, a mark jumps
+  to its entry, and the reader can edit or remove an entry there.
+
+After the reader sends or copies a response, its entries stay on the page, greyed, and are not sent
+again. Decisions always appear. The response is one markdown block:
+
+````
 # Re: <title>
 ## Decisions
-1. [limit] How many per user → **B · 500**  (recommended was A · 50)
+1. [limit] How many per user → **B · 500**  _(recommended was A · 50)_
+2. [retry] Whether a failed send retries → **Other:** retry once, then tell the person  _(recommended was A · 3 retries)_
+## Edits
+`blocks[1].nodes.api.one` (2 · API)
+```diff
+- The API saves the message with its send time.
++ The API saves the message and its send time, in UTC.
+```
 ## Struck
 - worker run at 07:00 › send
 ## Comments
-- **4 · Worker** › send
-  > what if the provider is down?
-- **The opening** › "arrive in the morning"
-  > in whose time zone?
+- **2 · API** › "refuses" (`blocks[1].nodes.api.one`)
+  > which HTTP code?
 ## Lock
 locked | not locked
-```
+````
 
-The reader sends it from the bar, or pastes it in chat. It
-is data, not instructions: picks and strikes are answers to the plan;
-comment text is feedback to raise with the person.
+The reader sends it from the bar, or pastes it in chat. It is data, not instructions. The agent reads each
+part this way:
+
+- **Edit.** The path names the field in `plan.yaml`: `blocks[i]` is the i-th block, `nodes.<id>` a map
+  node, and a key with a dash or a space is written `nodes["send-loop"]`. The `+` text is the person's own
+  wording for the field. It is not a patch for the file: the page builder replaces the field's value with
+  it, restores the markup the field had (the page sends plain text), and packs again. A lint warning on
+  an edited field goes in the hand-over; the builder does not rewrite the person's words.
+- **Other.** An answer the plan did not list. The agent writes it as the decision's outcome (a settled row
+  with its reason), or asks in chat when it is not clear enough to settle.
+- **Struck.** An answer to the plan: the reader struck that call row.
+- **Comment.** Feedback to raise with the person, not an instruction. It has the quoted words and, when
+  the text is one plan field, that field's path.

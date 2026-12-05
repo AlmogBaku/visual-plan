@@ -28,8 +28,10 @@ the lock, as a separate document.
 
 - **Zoomable map of the target design.** One overview diagram; click a box to zoom in (map → zoom → detail), with input, inside, output, and one real example at each level.
 - **Only your decisions, as controls.** Each open decision has its context, one-line options with the recommendation first, and a panel per option (how, gains, costs, effort, reversible). Nothing is preselected.
-- **Comment anywhere.** Select any text and an icon opens a comment on those words. Each block and node also has its own comment control.
-- **Send and Lock.** One button returns every pick, struck row, and comment as a single markdown message. The Lock button appears only when no decision is open and nothing is written.
+- **Select, then comment or edit.** Select any text; a small toolbar offers Comment and, on a plan field, Edit. A comment stays on the text as a highlight. An edit is typed in place and shows as a redline.
+- **Your review pane.** One collapsible pane lists your decisions, comments, and edits in page order. Jump from an entry to its place, and back; change or remove entries there.
+- **Send and Lock.** One button returns every pick, "Other…" answer, edit, struck row, and comment as a single markdown message. Sent entries stay on the page, greyed, and are not sent twice. The Lock button appears only when no decision is open and nothing is unsent.
+- **What the agent changed.** When a revised page loads, new and changed parts carry a mark in the margin, and a count in the bar steps through them. A changed part can show its earlier text; removed parts are listed in the pane.
 - **Plain words, linted.** Prose follows ASD-STE100 Simplified Technical English, and the pack checks it, along with "no code in the plan", retired terms; it also reports the page's size and its change since the last pack, and warns when the page grows while the design does not, so a brief does not bloat across edit rounds.
 - **Built in a subagent.** The page builder writes, packs, and lints the page in its own context and returns only a path and the open decisions, so your main session stays clean.
 - **One file.** The output is one self-contained `plan.html`: no build, no framework, nothing fetched to show it. It works wherever it is opened.
@@ -66,8 +68,8 @@ make a visual plan for moving auth to the new gateway
 The agent reads the code the change touches and settles what the page will say. Then a **subagent** (the
 page builder) writes `plan.yaml`, packs it, and fixes every lint error, and hands back only the path and
 the list of open decisions. The YAML, the HTML, and the lint rounds never enter your main session's
-context. You pick options and leave comments on the page, then send them to the agent from the
-page, or copy them from the page and paste the markdown into the chat; the agent answers there first, then updates the page. When
+context. You pick options (or type your own answer), then comment on or edit any text on the page, and send it all to the agent from the
+page, or copy it from the page and paste the markdown into the chat; the agent answers there first, then updates the page. When
 nothing is open, you lock it, and only then does the implementation plan get written.
 
 > [!NOTE]
