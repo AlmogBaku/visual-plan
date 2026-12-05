@@ -11,7 +11,7 @@
   function pk(base, k) { return /^[A-Za-z_$][\w$]*$/.test(k) ? (base ? base + '.' + k : k) : base + '["' + String(k).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"]'; }
   function sp(p, html) { return p && html ? '<span' + pa(p) + '>' + html + '</span>' : html; }
   function el(html) { var t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; }
-  var store = { picks: {}, comments: {}, struck: {}, quotes: [] };
+  var store = { picks: {}, comments: {}, struck: {}, quotes: [], edits: {}, sent: {} };
   function save() { try { localStorage.setItem('visual-plan:' + P.title, JSON.stringify(store)); } catch (e) {} }
 
   /* ---------- blocks ---------- */
@@ -20,7 +20,7 @@
 
   var FOLDED = { terms: 1, traces: 1, constraints: 1, data: 1, risks: 1, reused: 1 };
   function commentBtn(key, label) {
-    var has = store.comments[key] ? ' has' : '';
+    var has = store.comments[key] ? ' has' + (sentId('c:' + key) ? ' sent' : '') : '';
     return '<button type="button" class="cbtn' + has + '" data-c="' + esc(key) + '" data-label="' + esc(label || key) + '" title="Comment on this part">' + (has ? 'comment ✓' : 'comment') + '</button>';
   }
   function card(key, inner, label) { return '<div class="card">' + commentBtn(key, label || strip(inner).slice(0, 60)) + inner + '</div>'; }
@@ -109,7 +109,7 @@
       var loc = '', note = '', at = rest.indexOf(' @ '); if (at >= 0) { loc = rest.slice(at + 3); rest = rest.slice(0, at); }
       var dd = rest.indexOf(' -- '); if (dd >= 0) { note = rest.slice(dd + 4); rest = rest.slice(0, dd); }
       var cls = mark === '+' ? 'm-add' : mark === '~' ? 'm-mod' : mark === '*' ? 'm-ai' : 'm-ctx';
-      var rk = key + '#' + i, struck = store.struck[rk] ? ' struck' : '';
+      var rk = key + '#' + i, struck = store.struck[rk] ? ' struck' + (sentId('s:' + rk) ? ' sent' : '') : '';
       var guides = ''; for (var d = 0; d < depth; d++) guides += '│  ';
       h += '<div class="cl-row ' + cls + struck + '" data-row="' + esc(rk) + '" data-name="' + esc(rest) + '"><span class="cl-rail" title="Strike this row">' + (mark.trim() || '') + '</span><span class="cl-tg">' + guides + '</span><span class="cl-nm">' + esc(rest) + '</span>' + (note ? '<span class="cl-note">' + esc(note) + '</span>' : '') + (loc ? '<span class="cl-loc">' + esc(loc) + '</span>' : '') + '</div>';
     });
@@ -145,7 +145,12 @@
   var mapBlock = null, mapPath = '', N = {}, parentOf = {}, current = null, decBlock = null, openDecs = [];
   function init() {
     try { var saved = localStorage.getItem('visual-plan:' + P.title); if (saved) store = JSON.parse(saved); } catch (e) {}
-    if (!store.quotes) store.quotes = [];
+    ['picks', 'comments', 'struck', 'edits', 'sent'].forEach(function (k) { if (!store[k] || typeof store[k] !== 'object') store[k] = {}; });
+    // a comment on selected text from an older page has no id and no path: it gets an id, and stays without a highlight
+    var fixed = false; store.quotes = (store.quotes || []).filter(function (q) { return q && q.quote; });
+    store.quotes.forEach(function (q) { if (!q.id) { q.id = newId(); fixed = true; } if (q.text == null) q.text = ''; });
+    if (fixed) save();
+    P.blocks.forEach(function (b, i) { blockIds[b.id || b.kind + (b.kind === 'section' ? i : '')] = i; });
     mapBlock = P.blocks.filter(function (b) { return b.kind === 'map'; })[0];
     N = mapBlock ? mapBlock.nodes : {};
     mapPath = mapBlock ? 'blocks[' + P.blocks.indexOf(mapBlock) + '].nodes' : '';
@@ -159,6 +164,7 @@
     });
     decBlock = P.blocks.filter(function (b) { return b.kind === 'decisions'; })[0];
     openDecs = decBlock && decBlock.open ? decBlock.open : [];
+    orderPlan();
   }
 
   function np(id) { return pk(mapPath, id); }
@@ -228,6 +234,7 @@
   function siblings(id) { var p = parentOf[id]; return Object.keys(N).filter(function (k) { return parentOf[k] === p && k !== mapBlock.root; }); }
 
   function renderDetail(id) {
+    if (editing) finishEdit(true);
     current = id;
     var c = N[id], nid = np(id), detail = document.getElementById('detail'), h = '';
     h += '<div class="dt-head"><div><div class="badges">' + (c.badges || []).map(function (b, j) { return '<span class="bdg ' + esc(b[0]) + '">' + (b[1] ? '<b' + pa(nid + '.badges[' + j + '][1]') + '>' + esc(b[1]) + '</b>' : '') + sp(nid + '.badges[' + j + '][2]', esc(b[2])) + '</span>'; }).join('') + '</div>';
@@ -248,15 +255,16 @@
       var text = (c.notes || {})[name];
       if (text == null) { note.hidden = true; return; }
       var child = (c.children || {})[name];
+      if (editing && note.contains(editing.el)) finishEdit(true);
       note.hidden = false;
       note.innerHTML = '<b>' + esc(name) + '.</b> ' + sp(pk(nid + '.notes', name), nl(text)) + (child && N[child] ? '<div><button type="button" class="btn go" data-go="' + esc(child) + '">Open: ' + sp(np(child) + '.title', esc(N[child].title)) + ' →</button></div>' : '');
-      bindGo(note);
+      bindGo(note); decorate(note);
     }
     var first = detail.querySelector('[data-n]');
     if (first) show(first.getAttribute('data-n'));
     detail.querySelectorAll('[data-n]').forEach(function (b) { b.onclick = function () { show(b.getAttribute('data-n')); }; });
     detail.querySelector('[data-back]').onclick = function () { var p = parentOf[id]; if (p && p !== mapBlock.root) openDirect(p); else goHome(); };
-    bindGo(detail); bindComments(detail); bindCalls(detail);
+    bindGo(detail); bindComments(detail); bindCalls(detail); decorate(detail);
   }
   function bindGo(root) { root.querySelectorAll('[data-go]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); openDirect(b.getAttribute('data-go')); }; }); }
   function crumbs(id) {
@@ -264,7 +272,8 @@
     var chain = []; var cur = id; while (cur && cur !== mapBlock.root) { chain.unshift(cur); cur = parentOf[cur]; }
     var h = '<button type="button" data-home' + (N[mapBlock.root].title ? pa(np(mapBlock.root) + '.title') : '') + '>' + esc(N[mapBlock.root].title || 'Overview') + '</button>';
     chain.forEach(function (k, i) { h += '<span>›</span>' + (i === chain.length - 1 ? '<span' + pa(np(k) + '.title') + '>' + esc(N[k].title) + '</span>' : '<button type="button" data-go="' + esc(k) + '"' + pa(np(k) + '.title') + '>' + esc(N[k].title) + '</button>'); });
-    c.innerHTML = h; c.querySelector('[data-home]').onclick = goHome; bindGo(c);
+    if (editing && c.contains(editing.el)) finishEdit(true);
+    c.innerHTML = h; c.querySelector('[data-home]').onclick = goHome; bindGo(c); decorate(c);
   }
   function markStep(id) {
     var top = id; while (top && parentOf[top] && parentOf[top] !== mapBlock.root) top = parentOf[top];
@@ -290,6 +299,7 @@
     var c = document.getElementById('crumbs'); if (c) c.scrollIntoView({ block: 'start' });
   }
   function goHome() {
+    if (editing) finishEdit(true);
     var ov = document.getElementById('overview'), dt = document.getElementById('detail');
     dt.hidden = true; ov.hidden = false; current = null; markStep(null); crumbs(null); history.replaceState(null, '', location.pathname + location.search);
   }
@@ -310,13 +320,16 @@
         box = el('<div class="cbox"><label>Comment on ' + esc(b.getAttribute('data-label')) + '<textarea placeholder="What should change, or what is unclear">' + esc(store.comments[key] || '') + '</textarea></label></div>');
         if (b.closest('.dt-actions')) host.querySelector('.dt-head').insertAdjacentElement('afterend', box); else host.appendChild(box);
         var ta = box.querySelector('textarea'); ta.focus();
-        ta.oninput = function () { store.comments[key] = ta.value.trim(); b.classList.toggle('has', !!store.comments[key]); b.textContent = store.comments[key] ? 'comment ✓' : 'comment'; save(); updateBar(); };
+        ta.oninput = function () { store.comments[key] = ta.value.trim(); if (!store.comments[key]) delete store.sent['c:' + key]; b.classList.toggle('has', !!store.comments[key]); b.textContent = store.comments[key] ? 'comment ✓' : 'comment'; save(); refresh(); };
+        ta.onchange = function () { if (store.comments[key]) autoOpen(); };   // the pane opens once, when the reader leaves the box
       };
     });
   }
   function bindCalls(root) {
     root.querySelectorAll('.cl-rail').forEach(function (r) {
-      r.onclick = function () { var row = r.parentElement, k = row.getAttribute('data-row'); store.struck[k] = store.struck[k] ? '' : row.getAttribute('data-name'); row.classList.toggle('struck', !!store.struck[k]); save(); updateBar(); };
+      r.onclick = function () { var row = r.parentElement, k = row.getAttribute('data-row'); store.struck[k] = store.struck[k] ? '' : row.getAttribute('data-name'); if (!store.struck[k]) delete store.sent['s:' + k]; row.classList.toggle('struck', !!store.struck[k]); save(); if (store.struck[k]) autoOpen(); refresh(); };
+      // a struck row is a mark: its name opens the entry in the review pane
+      r.parentElement.querySelector('.cl-nm').onclick = function () { var row = r.parentElement; if (row.classList.contains('struck')) showEntry('s:' + row.getAttribute('data-row')); };
     });
   }
   function bindDecisions(root) {
@@ -337,7 +350,7 @@
           dec.querySelectorAll('.opt').forEach(function (o, k) { var p = o.querySelector('.pick'); if (p) p.remove(); if (k === i) o.insertAdjacentHTML('beforeend', '<span class="pick">✓ your answer</span>'); });
           dec.querySelectorAll('.choose').forEach(function (x, k) { x.textContent = k === i ? 'Chosen · undo' : 'Choose this option'; });
           var t = dec.querySelector('h3 .tag'), st = i < 0 ? 'open' : 'answered'; if (t) { t.className = 'tag ' + st; t.textContent = st; }
-          updateBar();
+          refresh();
         };
       });
     });
@@ -353,8 +366,103 @@
       for (var r = 1; r < rows.length; r++) rows[r].querySelectorAll('td').forEach(function (td, k) { var l = heads[k] ? heads[k].textContent.trim() : ''; if (l) td.setAttribute('data-l', l); });
     });
   }
-  /* ---------- a comment on selected text ---------- */
-  // The reader selects any text on the page; an icon shows under the selection and opens a box for the comment.
+  /* ---------- the review: each thing the reader says stays at its place ---------- */
+  // A reader says four kinds of thing: a pick (a decision), a comment (on a part, or on selected words), an edit
+  // (select words, then type) and a struck call row. Each has one mark at its place, one entry in the review pane
+  // and one line in the response. A field is an element with data-p; its marks are painted from its pristine HTML.
+  var SVGNS = 'http://www.w3.org/2000/svg', editing = null, sheetSnap = [], ORDER = {}, VALS = {}, blockIds = {};
+  var pristine = new WeakMap(), firstHtml = new Map(), firstText = new Map();
+  var WORD = (function () { try { return new RegExp('[\\p{L}\\p{N}\\p{M}_]', 'u'); } catch (e) { return /[A-Za-z0-9_À-ɏͰ-ԯ֐-ۿ]/; } })();
+  var BLOCKEL = /^(P|DIV|UL|OL|LI|TABLE|TBODY|TR|TD|TH|DL|DT|DD|PRE|H[1-6]|BLOCKQUOTE|SECTION|DETAILS|SUMMARY|FIGURE|HR|BR)$/;
+  // a part name or a state id is the key of a note, not text: it is never editable
+  var KEYPATH = /\.view\.(?:parts\[\d+\]\[1\]|states\[\d+\]\[0\]|arrows\[\d+\]\[[01]\]|boxes\[\d+\]\.part)$/;
+  function newId() { return 'q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function elOf(n) { return n && (n.nodeType === 1 ? n : n.parentElement); }
+  function wide() { return window.matchMedia('(min-width: 1100px)').matches; }
+  function calm() { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
+  function byAttr(sel, attr, v) { return [].filter.call(document.querySelectorAll(sel), function (e) { return e.getAttribute(attr) === v; }); }
+  function byPath(p) { return byAttr('.wrap [data-p]', 'data-p', p); }
+  function quoteById(id) { return store.quotes.filter(function (q) { return q.id === id; })[0]; }
+
+  // Page order: each plan field gets its place in the data; the top level, a block and a node list their keys in the order the page shows them.
+  var TOP = ['title', 'status', 'opening', 'done', 'examplesNote', 'examples', 'blocks'], BLOCKFIRST = ['title', 'summary', 'sub', 'label'], NODEFIRST = ['badges', 'title', 'one', 'in', 'view', 'notes', 'out', 'exampleLabel', 'example'];
+  function orderPlan() {
+    var seq = 0;
+    (function walk(v, path) {
+      ORDER[path] = seq++;
+      if (typeof v === 'string') { VALS[path] = v; return; }
+      if (Array.isArray(v)) { v.forEach(function (x, i) { walk(x, path + '[' + i + ']'); }); return; }
+      if (!v || typeof v !== 'object') return;
+      var nid = nodeOfPath(path), first = !path ? TOP : /^blocks\[\d+\]$/.test(path) ? BLOCKFIRST : nid != null && path === np(nid) ? NODEFIRST : [];
+      first.filter(function (k) { return k in v; }).concat(Object.keys(v).filter(function (k) { return first.indexOf(k) < 0; })).forEach(function (k) { walk(v[k], pk(path, k)); });
+    })(P, '');
+  }
+  // the node a path is in: blocks[1].nodes.api.one → api, blocks[1].nodes["send-loop"].title → send-loop
+  function nodeOfPath(p) {
+    if (!mapPath || !p || p.indexOf(mapPath) !== 0) return null;
+    var m = /^\.([A-Za-z_$][\w$]*)/.exec(p.slice(mapPath.length)) || /^\["((?:[^"\\]|\\.)*)"\]/.exec(p.slice(mapPath.length));
+    return m ? m[1].replace(/\\(.)/g, '$1') : null;
+  }
+  function notePart(p) {
+    var id = nodeOfPath(p); if (id == null) return null;
+    var m = /^\.notes(?:\.([A-Za-z_$][\w$]*)|\["((?:[^"\\]|\\.)*)"\])/.exec(p.slice(np(id).length));
+    return m ? (m[1] || m[2].replace(/\\(.)/g, '$1')) : null;
+  }
+  // the plan path of a comment key or a struck row key, for the page order
+  function keyPath(k) {
+    var m = /^node\/(.+)$/.exec(k); if (m) return N[m[1]] ? np(m[1]) : '';
+    m = /^decision\/(.+)$/.exec(k);
+    if (m) { for (var n = 0; n < openDecs.length; n++) if (openDecs[n].id === m[1]) return 'blocks[' + P.blocks.indexOf(decBlock) + '].open[' + n + ']'; return ''; }
+    var parts = k.split('/'), bi = blockIds[parts[0]]; if (bi == null) return '';
+    var bp = 'blocks[' + bi + ']', ix = { term: 'cards', row: 'rows', settled: 'settled' }, named = { calls: 'calls', risks: 'risks', changes: 'changes', 'in': 'inside', out: 'outside' };
+    if (parts.length < 2) return bp;
+    if (ix[parts[1]]) return bp + '.' + ix[parts[1]] + '[' + parts[2] + ']';
+    if (named[parts[1]]) return bp + '.' + named[parts[1]];
+    if (/^\d+$/.test(parts[1])) return ORDER[bp + '.cards[' + parts[1] + ']'] != null ? bp + '.cards[' + parts[1] + ']' : bp + '.extra[' + parts[1] + ']';
+    return bp;
+  }
+  function labelOf(k) {
+    var b = byAttr('.cbtn[data-c]', 'data-c', k)[0]; if (b) return b.getAttribute('data-label');
+    var m = /^node\/(.+)$/.exec(k); if (m && N[m[1]]) return strip(N[m[1]].title);
+    var bi = blockIds[k.split('/')[0]], bl = bi != null ? P.blocks[bi] : null;
+    return bl ? strip(bl.title || KIND_TITLES[bl.kind] || k) : k;
+  }
+
+  // The text of an element as the reader sees it: whitespace collapsed, a line break or a block edge is one space, and
+  // the struck words of an edit left out. Each character keeps its place in the DOM, so a range maps both ways.
+  function skipText(e) { return e.tagName === 'SCRIPT' || e.tagName === 'STYLE' || e.classList.contains('cbtn') || e.classList.contains('rl-del') || (e.tagName === 'DEL' && e.classList.contains('rl')); }
+  function textModel(root) {
+    var t = '', map = [];
+    function push(c, n, o) { if (c === ' ' && (!t || t.charAt(t.length - 1) === ' ')) return; t += c; map.push([n, o]); }
+    (function walk(node) {
+      for (var c = node.firstChild, k = 0; c; c = c.nextSibling, k++) {
+        if (c.nodeType === 3) { for (var i = 0; i < c.data.length; i++) push(/\s/.test(c.data.charAt(i)) ? ' ' : c.data.charAt(i), c, i); }
+        else if (c.nodeType === 1 && !skipText(c)) { var blk = BLOCKEL.test(c.tagName); if (blk) push(' ', node, k); walk(c); if (blk) push(' ', node, k + 1); }
+      }
+    })(root);
+    if (t.charAt(t.length - 1) === ' ') { t = t.slice(0, -1); map.pop(); }
+    return { text: t, map: map };
+  }
+  // the first character of the model at or after a DOM point
+  function idxAt(m, node, off) {
+    var r = document.createRange(), lo = 0, hi = m.map.length; r.setStart(node, off);
+    while (lo < hi) { var mid = (lo + hi) >> 1; if (r.comparePoint(m.map[mid][0], m.map[mid][1]) < 0) lo = mid + 1; else hi = mid; }
+    return lo;
+  }
+  function rangeOf(m, i, j) { var r = document.createRange(), a = m.map[i], b = m.map[j - 1]; r.setStart(a[0], a[1]); r.setEnd(b[0], b[0].nodeType === 3 ? b[1] + 1 : b[1]); return r; }
+  function occAt(t, q, occ) { var k = -1; for (var n = 0; n <= occ; n++) { k = t.indexOf(q, k + 1); if (k < 0) return -1; } return k; }
+  function occOf(t, q, at) { var n = 0, k = -1; while ((k = t.indexOf(q, k + 1)) >= 0 && k < at) n++; return n; }
+  // a word is letters, digits and _, with an apostrophe or a hyphen inside it
+  function inWord(t, k) { var c = t.charAt(k); return !!c && (WORD.test(c) || (/['’\-‐‑]/.test(c) && WORD.test(t.charAt(k - 1)) && WORD.test(t.charAt(k + 1)))); }
+  function snap(t, i, j) {
+    while (i < j && t.charAt(i) === ' ') i++;
+    while (j > i && t.charAt(j - 1) === ' ') j--;
+    while (i > 0 && inWord(t, i - 1) && inWord(t, i)) i--;
+    while (j < t.length && inWord(t, j - 1) && inWord(t, j)) j++;
+    return [i, j];
+  }
+  function editable(f) { return !!f && !f.closest('button, a, summary, svg, nav, .bar, .sheet, .review') && !KEYPATH.test(f.getAttribute('data-p')); }
+
   // The comment keeps the selected words and the part of the page they are in (the label of the nearest comment control).
   function whereOf(node) {
     for (var e = node && node.nodeType === 1 ? node : node && node.parentElement; e && e !== document.body; e = e.parentElement) {
@@ -364,47 +472,310 @@
     }
     return 'The opening';
   }
+  // The selection snaps out to whole words and stays in the field it starts in; the page shows the snapped selection.
   function pickSelection() {
     var s = window.getSelection(); if (!s || s.isCollapsed || !s.rangeCount) return null;
-    var r = s.getRangeAt(0), a = r.commonAncestorContainer, ae = a.nodeType === 1 ? a : a.parentElement;
-    if (!ae || !ae.closest('.wrap') || ae.closest('textarea, .cbox, #qlist')) return null;
-    var quote = s.toString().replace(/\s+/g, ' ').trim(); if (!quote) return null;
-    if (quote.length > 240) quote = quote.slice(0, 240) + '…';
-    var rects = r.getClientRects();
-    return { quote: quote, where: whereOf(r.startContainer), rect: rects.length ? rects[rects.length - 1] : r.getBoundingClientRect() };
+    var r = s.getRangeAt(0), ae = elOf(r.commonAncestorContainer);
+    if (!ae || !ae.closest('.wrap') || ae.closest('textarea, .cbox, [contenteditable]')) return null;
+    var sn = elOf(r.startContainer.nodeType === 1 && r.startContainer.childNodes[r.startOffset] || r.startContainer), field = sn && sn.closest('[data-p]');
+    var m = textModel(field || ae), i = idxAt(m, r.startContainer, r.startOffset), j = field && !field.contains(r.endContainer) ? m.text.length : idxAt(m, r.endContainer, r.endOffset);
+    var ij = snap(m.text, i, j); i = ij[0]; j = ij[1];
+    if (j <= i) return null;
+    var nr = rangeOf(m, i, j);
+    if (nr.compareBoundaryPoints(Range.START_TO_START, r) || nr.compareBoundaryPoints(Range.END_TO_END, r)) s.setBaseAndExtent(nr.startContainer, nr.startOffset, nr.endContainer, nr.endOffset);
+    var quote = m.text.slice(i, j), path = field ? field.getAttribute('data-p') : '';
+    if (!path && quote.length > 240) quote = quote.slice(0, 240) + '…';
+    var rects = nr.getClientRects();
+    return { quote: quote, where: whereOf(nr.startContainer), path: path, occ: path ? occOf(m.text, quote, i) : 0, field: field, editable: editable(field), model: m, i: i, j: j, rect: rects.length ? rects[rects.length - 1] : nr.getBoundingClientRect() };
   }
-  function renderQuotes() {
-    var box = document.getElementById('qlist'); box.hidden = !store.quotes.length;
-    box.innerHTML = '<h2 class="sec">Your comments on selected text</h2>' + store.quotes.map(function (q, i) {
-      return '<div class="card qitem"><button type="button" class="cbtn" data-qdel="' + i + '">remove</button><p class="qw">' + esc(q.where) + '</p><blockquote>' + esc(q.quote) + '</blockquote><p>' + esc(q.text).replace(/\n/g, '<br>') + '</p></div>';
+
+  /* marks: the pristine HTML of each field, an edit's redline, a comment's highlight */
+  function capture(e) { var p = e.getAttribute('data-p'), h = e.innerHTML; pristine.set(e, h); if (!firstHtml.has(p)) firstHtml.set(p, h); }
+  function pristineText(p) {
+    if (!firstText.has(p)) { if (!firstHtml.has(p)) return null; var d = document.createElement('div'); d.innerHTML = firstHtml.get(p); firstText.set(p, textModel(d).text); }
+    return firstText.get(p);
+  }
+  function diffWords(a, b) {
+    var n = a.length, m = b.length, ops = [], L = [], i, j;
+    if (n * m > 250000) return a.map(function (w) { return ['-', w]; }).concat(b.map(function (w) { return ['+', w]; }));
+    for (i = 0; i <= n; i++) { L.push([]); for (j = 0; j <= m; j++) L[i].push(0); }
+    for (i = n - 1; i >= 0; i--) for (j = m - 1; j >= 0; j--) L[i][j] = a[i] === b[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+    for (i = 0, j = 0; i < n && j < m;) { if (a[i] === b[j]) { ops.push(['=', a[i]]); i++; j++; } else if (L[i + 1][j] >= L[i][j + 1]) ops.push(['-', a[i++]]); else ops.push(['+', b[j++]]); }
+    while (i < n) ops.push(['-', a[i++]]);
+    while (j < m) ops.push(['+', b[j++]]);
+    return ops;
+  }
+  // was → now, word by word: removed words in <del class="rl">, added words in <ins class="rl"> (tspans inside an SVG).
+  // With ctx (the pane), a long run of unchanged words keeps ctx words on each side of a change.
+  function redline(was, now, svg, ctx) {
+    var tg = svg ? ['<tspan class="rl rl-del">', '</tspan>', '<tspan class="rl rl-ins">', '</tspan>'] : ['<del class="rl">', '</del>', '<ins class="rl">', '</ins>'];
+    var segs = [], dels = [], ins = [];
+    function flush() { if (dels.length || ins.length) segs.push(['~', dels, ins]); dels = []; ins = []; }
+    diffWords(was ? was.split(' ') : [], now ? now.split(' ') : []).forEach(function (o) {
+      if (o[0] === '-') dels.push(o[1]); else if (o[0] === '+') ins.push(o[1]); else { flush(); var s = segs[segs.length - 1]; if (s && s[0] === '=') s[1].push(o[1]); else segs.push(['=', [o[1]]]); }
+    });
+    flush();
+    return segs.map(function (s, n) {
+      if (s[0] === '~') return [s[1].length ? tg[0] + esc(s[1].join(' ')) + tg[1] : '', s[2].length ? tg[2] + esc(s[2].join(' ')) + tg[3] : ''].filter(Boolean).join(' ');
+      var w = s[1];
+      if (ctx && w.length > 2 * ctx + 1) w = n === 0 ? ['…'].concat(w.slice(-ctx)) : n === segs.length - 1 ? w.slice(0, ctx).concat('…') : w.slice(0, ctx).concat('…', w.slice(-ctx));
+      return esc(w.join(' '));
+    }).join(' ');
+  }
+  function highlight(e, q) {
+    var m = textModel(e), k = occAt(m.text, q.quote, q.occ || 0), runs = [], last = null;
+    if (k < 0) return false;
+    for (var n = k; n < k + q.quote.length; n++) { var c = m.map[n]; if (c[0].nodeType !== 3) continue; if (last && last[0] === c[0]) last[2] = c[1] + 1; else runs.push(last = [c[0], c[1], c[1] + 1]); }
+    runs.forEach(function (x) {
+      var r = document.createRange(), mk = x[0].parentNode.namespaceURI === SVGNS ? document.createElementNS(SVGNS, 'tspan') : document.createElement('mark');
+      r.setStart(x[0], x[1]); r.setEnd(x[0], x[2]);
+      mk.setAttribute('class', 'qm' + (sentId('q:' + q.id) ? ' sent' : '')); mk.setAttribute('data-q', q.id);
+      r.surroundContents(mk);
+    });
+    return true;
+  }
+  // paint one field from its pristine HTML and the store: the redline of its edit, then the highlights of its comments
+  function paint(e) {
+    if (!pristine.has(e)) capture(e);
+    var p = e.getAttribute('data-p'), ed = store.edits[p], svg = e.namespaceURI === SVGNS, t = e;
+    e.innerHTML = pristine.get(e);
+    if (ed) {
+      // an SVG text keeps its positioned tspan: the redline goes inside it
+      while (svg && t.children.length === 1 && ![].some.call(t.childNodes, function (c) { return c.nodeType === 3 && /\S/.test(c.data); })) t = t.children[0];
+      t.innerHTML = redline(ed.was, ed.now, svg);
+    }
+    e.classList.toggle('edited', !!ed); e.classList.toggle('sent', !!ed && sentId('e:' + p));
+    if (e.getAttribute('class') === '') e.removeAttribute('class');
+    store.quotes.forEach(function (q) { if (q.path === p) highlight(e, q); });
+  }
+  function paintPath(p) { byPath(p).forEach(paint); }
+  // after each render: keep the pristine HTML of each new field, and paint the fields that have an edit or a comment
+  function decorate(root) {
+    var marked = {}, all = [].slice.call(root.querySelectorAll('[data-p]'));
+    if (root.nodeType === 1 && root.hasAttribute('data-p')) all.unshift(root);
+    store.quotes.forEach(function (q) { if (q.path) marked[q.path] = 1; });
+    all.forEach(function (e) { if (!pristine.has(e)) capture(e); var p = e.getAttribute('data-p'); if (store.edits[p] || marked[p]) paint(e); });
+  }
+  function quoteFound(q) { var ed = store.edits[q.path], t = ed ? ed.now : pristineText(q.path); return t == null || occAt(t, q.quote, q.occ || 0) >= 0; }
+
+  /* edits: select, then type */
+  // An edit starts from a selection inside one editable field: the Edit button, or a key typed over the selection.
+  // The field shows its plain current text while the reader types; Enter or a click elsewhere commits, Escape cancels.
+  function startEdit(c, key) {
+    if (editing) finishEdit(true);
+    var e = c.field, tn;
+    if (!pristine.has(e)) capture(e);
+    document.getElementById('qbar').hidden = true;
+    editing = { el: e, path: e.getAttribute('data-p') };
+    e.textContent = c.model.text; e.classList.add('editing');
+    e.setAttribute('contenteditable', 'plaintext-only'); if (e.contentEditable !== 'plaintext-only') e.setAttribute('contenteditable', 'true');
+    e.setAttribute('spellcheck', 'false');
+    e.addEventListener('blur', onEditBlur);
+    e.focus({ preventScroll: true });
+    tn = e.firstChild; if (tn) window.getSelection().setBaseAndExtent(tn, c.i, tn, c.j);
+    if (key) document.execCommand(key === 'Backspace' ? 'delete' : key === 'Delete' ? 'forwardDelete' : 'insertText', false, key.length === 1 ? key : null);
+  }
+  function onEditBlur() { finishEdit(true); }
+  function finishEdit(commit) {
+    var ed = editing; if (!ed) return;
+    editing = null;
+    var e = ed.el, p = ed.path, fresh = !store.edits[p], sel = window.getSelection();
+    e.removeEventListener('blur', onEditBlur);
+    if (commit) {
+      var now = textModel(e).text, was = pristineText(p);
+      if (now === was) { delete store.edits[p]; delete store.sent['e:' + p]; }
+      else store.edits[p] = { was: was, now: now, where: store.edits[p] && store.edits[p].where || whereOf(e) };
+      save();
+    }
+    e.removeAttribute('contenteditable'); e.removeAttribute('spellcheck'); e.classList.remove('editing');
+    if (sel && sel.anchorNode && e.contains(sel.anchorNode)) sel.removeAllRanges();
+    paintPath(p); if (byPath(p).indexOf(e) < 0) paint(e);
+    if (commit && fresh && store.edits[p]) autoOpen();
+    refresh();
+  }
+
+  /* entries: one list of what the reader wrote, in page order */
+  function valueOf(id) {
+    var t = id.charAt(0), k = id.slice(2), q;
+    if (t === 'c') return store.comments[k] || null;
+    if (t === 's') return store.struck[k] || null;
+    if (t === 'e') return store.edits[k] ? store.edits[k].now : null;
+    q = quoteById(k); return q ? q.text : null;
+  }
+  // an entry is sent while its value is the value that went out
+  function sentId(id) { var v = valueOf(id); return v != null && store.sent[id] === v; }
+  function entries() {
+    var out = [];
+    Object.keys(store.comments).forEach(function (k) { if (store.comments[k]) out.push({ id: 'c:' + k, kind: 'comment', where: labelOf(k), text: store.comments[k], at: keyPath(k), sub: -2 }); });
+    store.quotes.forEach(function (q) { out.push({ id: 'q:' + q.id, kind: 'comment', where: q.where, quote: q.quote, text: q.text, at: q.path, sub: q.path ? Math.max(0, occAt(strip(VALS[q.path] || ''), q.quote, q.occ || 0)) : 0, gone: !!q.path && !quoteFound(q) }); });
+    Object.keys(store.edits).forEach(function (p) { out.push({ id: 'e:' + p, kind: 'edit', path: p, where: store.edits[p].where || p, ed: store.edits[p], at: p, sub: -1 }); });
+    Object.keys(store.struck).forEach(function (k) {
+      if (!store.struck[k]) return;
+      var h = k.split('#'), at = keyPath(h[0]); at = ORDER[at + '.view.text'] != null ? at + '.view.text' : at;
+      out.push({ id: 's:' + k, kind: 'struck', where: labelOf(h[0]), name: store.struck[k], at: at, sub: +h[1] || 0 });
+    });
+    out.forEach(function (x, n) { x.n = n; x.sent = sentId(x.id); x.o = x.at && ORDER[x.at] != null ? ORDER[x.at] : Infinity; });
+    return out.sort(function (a, b) { return (a.o - b.o) || (a.sub - b.sub) || (a.n - b.n); });
+  }
+  function unsent() { return entries().filter(function (x) { return !x.sent; }); }
+  function snapshot() { return unsent().map(function (x) { return [x.id, valueOf(x.id)]; }); }
+  function markSent(snap) { snap.forEach(function (s) { if (valueOf(s[0]) != null) store.sent[s[0]] = s[1]; }); save(); markStates(); renderPane(); }
+  // the marks follow the store: a sent entry is muted at its place too
+  function markStates() {
+    document.querySelectorAll('.wrap .qm[data-q]').forEach(function (m) { m.classList.toggle('sent', sentId('q:' + m.getAttribute('data-q'))); });
+    document.querySelectorAll('.wrap .edited[data-p]').forEach(function (e) { e.classList.toggle('sent', sentId('e:' + e.getAttribute('data-p'))); });
+    document.querySelectorAll('.cbtn[data-c]').forEach(function (b) { b.classList.toggle('sent', !!store.comments[b.getAttribute('data-c')] && sentId('c:' + b.getAttribute('data-c'))); });
+    document.querySelectorAll('.cl-row[data-row]').forEach(function (r) { r.classList.toggle('sent', sentId('s:' + r.getAttribute('data-row'))); });
+  }
+  function refresh() { markStates(); renderPane(); updateBar(); }
+  function syncCbtn(k) {
+    byAttr('.cbtn[data-c]', 'data-c', k).forEach(function (b) {
+      var has = !!store.comments[k], host = b.closest('.dt-actions') ? b.closest('.detail') : b.parentElement, box = host && host.querySelector('.cbox');
+      b.classList.toggle('has', has); b.textContent = has ? 'comment ✓' : 'comment';
+      if (box && !has) box.remove(); else if (box) box.querySelector('textarea').value = store.comments[k];
+    });
+  }
+  function removeEntry(id) {
+    var t = id.charAt(0), k = id.slice(2), q;
+    delete store.sent[id];
+    if (t === 'c') { delete store.comments[k]; syncCbtn(k); }
+    else if (t === 's') { delete store.struck[k]; byAttr('.cl-row', 'data-row', k).forEach(function (r) { r.classList.remove('struck', 'sent'); }); }
+    else if (t === 'e') { delete store.edits[k]; paintPath(k); }   // revert: the pristine text everywhere
+    else if ((q = quoteById(k))) { store.quotes.splice(store.quotes.indexOf(q), 1); if (q.path) paintPath(q.path); }
+    save();
+  }
+  function setText(id, v) {
+    var k = id.slice(2), q; v = v.trim();
+    if (id.charAt(0) === 'c') { store.comments[k] = v; syncCbtn(k); } else if ((q = quoteById(k))) q.text = v;
+    save();
+  }
+  function clearSent() { entries().filter(function (x) { return x.sent; }).forEach(function (x) { removeEntry(x.id); }); refresh(); }
+
+  /* the review pane */
+  function openPane(on, keep) {
+    var pane = document.getElementById('review'), btn = document.getElementById('rvbtn'); if (!pane) return;
+    pane.hidden = !on; document.documentElement.classList.toggle('rv-open', on); btn.setAttribute('aria-expanded', String(on));
+    document.getElementById('qbar').hidden = true;
+    if (!keep) { store.pane = on; save(); }
+    if (on) renderPane();
+  }
+  function autoOpen() { if (store.pane == null) openPane(true); }   // once: the first entry opens the pane, later ones do not
+  function tx(s) { return esc(s).replace(/\n/g, '<br>'); }
+  function renderPane() {
+    var pane = document.getElementById('review'); if (!pane || pane.hidden) return;
+    var a = document.activeElement; if (a && a.tagName === 'TEXTAREA' && pane.contains(a)) return;   // the reader is typing in it
+    var list = entries(), h = '';
+    if (openDecs.length) h += '<h3 class="rv-sec">Decisions</h3><ol class="rv-decs">' + openDecs.map(function (d, n) {
+      var i = store.picks[d.id], o = i != null ? d.options[i] : null;
+      return '<li><button type="button" class="rv-dec" data-dgo="' + esc(d.id) + '"><b>' + (n + 1) + ' · ' + esc(strip(d.title)) + '</b><span' + (o ? '' : ' class="na"') + '>' + (o ? '→ ' + esc(strip(o.label)) : 'not answered') + '</span></button></li>';
+    }).join('') + '</ol>';
+    h += '<h3 class="rv-sec">What you wrote' + (list.length ? ' · ' + list.length : '') + '</h3>';
+    if (!list.length) h += '<p class="rv-empty">Nothing yet. Select words on the page to comment on them, or type over them to change them. Each part also has a comment button.</p>';
+    h += list.map(function (x) {
+      return '<div class="rv-e' + (x.sent ? ' sent' : '') + '" data-e="' + esc(x.id) + '"><div class="rv-h"><span class="rv-k ' + x.kind + '">' + x.kind + '</span><span class="rv-k rv-sent">sent</span>' + (x.gone ? '<span class="rv-k gone">text changed</span>' : '') +
+        '<button type="button" class="rv-rm" data-rm>' + (x.kind === 'edit' ? 'revert' : 'remove') + '</button></div><button type="button" class="rv-go" title="Show it on the page">' + esc(x.where) + '</button>' +
+        (x.quote ? '<blockquote>' + esc(x.quote) + '</blockquote>' : '') + (x.ed ? '<p class="rv-diff">' + (redline(x.ed.was, x.ed.now, false, 5) || '—') + '</p>' : '') + (x.kind === 'struck' ? '<p class="rv-diff"><del class="rl">' + esc(x.name) + '</del></p>' : '') +
+        (x.text != null ? '<button type="button" class="rv-t" title="Edit this comment">' + tx(x.text) + '</button>' : '') + '</div>';
     }).join('');
-    box.querySelectorAll('[data-qdel]').forEach(function (b) { b.onclick = function () { store.quotes.splice(+b.getAttribute('data-qdel'), 1); save(); renderQuotes(); updateBar(); }; });
+    if (list.some(function (x) { return x.sent; })) h += '<button type="button" class="btn ghost rv-clear" data-clear>Clear sent</button>';
+    pane.querySelector('.rv-body').innerHTML = h;
   }
-  function bindQuotes() {
-    var btn = document.getElementById('qbtn'), pop = document.getElementById('qpop'), ta = pop.querySelector('textarea'), cur = null, down = false, timer;
+  // the comment text of an entry edits in place; a block comment stays the same as its box beside the part
+  function editText(row, id) {
+    var b = row.querySelector('.rv-t'), ta = el('<textarea class="rv-ta" aria-label="Your comment"></textarea>');
+    ta.value = valueOf(id) || ''; b.parentNode.replaceChild(ta, b); ta.focus();
+    ta.oninput = function () { setText(id, ta.value); row.classList.toggle('sent', sentId(id)); markStates(); updateBar(); };
+    ta.onkeydown = function (e) { if (e.key === 'Escape' || (e.key === 'Enter' && (e.metaKey || e.ctrlKey))) { e.preventDefault(); ta.blur(); } };
+    ta.onblur = function () {
+      var v = valueOf(id); if (!v || !String(v).trim()) { removeEntry(id); refresh(); return; }
+      ta.parentNode.replaceChild(el('<button type="button" class="rv-t" title="Edit this comment">' + tx(v) + '</button>'), ta);
+    };
+  }
+  function pulse(e) { e.classList.remove('pulse'); void e.offsetWidth; e.classList.add('pulse'); setTimeout(function () { e.classList.remove('pulse'); }, 1600); }
+  // mark → entry
+  function showEntry(id) {
+    openPane(true);
+    var e = byAttr('#review [data-e]', 'data-e', id)[0]; if (!e) return;
+    e.scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' }); pulse(e);
+    var g = e.querySelector('.rv-go'); if (g) g.focus({ preventScroll: true });
+  }
+  // entry → place: open its node, its fold or its option, then scroll it to the centre and pulse it
+  function jumpTo(id) {
+    var t = id.charAt(0), k = id.slice(2), q = t === 'q' ? quoteById(k) : null, path = q ? q.path || '' : t === 'e' ? k : '', m = /^node\/(.+)$/.exec(k.split('#')[0]);
+    var node = path ? nodeOfPath(path) : t !== 'q' && m ? m[1] : null, part = path ? notePart(path) : null, best = null, bs = 99, cands;
+    if (t === 'q' && !path) return;
+    if (node != null && mapBlock && N[node]) { if (node === mapBlock.root) { if (current) goHome(); } else if (current !== node) openDirect(node); }
+    if (part != null) { var nb = byAttr('#detail [data-n]', 'data-n', part)[0]; if (nb && nb.getAttribute('aria-pressed') !== 'true') nb.click(); }
+    cands = t === 'q' ? byAttr('.wrap .qm', 'data-q', k).concat(byPath(path)) : path ? byPath(path) : t === 's' ? byAttr('.cl-row', 'data-row', k) : m ? [document.querySelector('#detail .dt-head')] :
+      /^decision\//.test(k) ? [document.getElementById('d-' + k.slice(9))] : byAttr('.cbtn[data-c]', 'data-c', k).map(function (b) { return b.closest('tr, .card, .tcard, .dec') || b; });
+    cands.filter(Boolean).forEach(function (c) { var s = (c.getClientRects().length ? 0 : c.closest('details:not([open])') ? 2 : 4) + (c.closest('.crumbs, .nav, .step, svg') ? 1 : 0); if (s < bs) { bs = s; best = c; } });
+    if (!best) return;
+    for (var d = best.parentElement && best.parentElement.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) d.open = true;
+    var od = best.closest('.optd'); if (od && !od.classList.contains('show') && od.previousElementSibling) od.previousElementSibling.click();
+    if (!wide()) openPane(false);   // a drawer covers the page: it closes to show the place
+    best.scrollIntoView({ block: 'center', behavior: calm() ? 'auto' : 'smooth' });
+    pulse(best.closest('svg') ? best.closest('.nd') || best : best);
+  }
+  function jumpDec(id) { var d = document.getElementById('d-' + id); if (!d) return; if (!wide()) openPane(false); d.scrollIntoView({ block: 'center', behavior: calm() ? 'auto' : 'smooth' }); pulse(d); }
+
+  function bindReview() {
+    var tb = document.getElementById('qbar'), tbEdit = tb.querySelector('[data-t="edit"]'), pop = document.getElementById('qpop'), ta = pop.querySelector('textarea'), pane = document.getElementById('review'), cur = null, down = false, timer;
+    // under the selection, inside the viewport and left of an open pane; above the selection when the bar is in the way
     function place(elm, rect) {
       elm.hidden = false;
-      var w = elm.offsetWidth, x = Math.min(Math.max(8, rect.right - w / 2), document.documentElement.clientWidth - w - 8);
-      elm.style.left = (x + window.scrollX) + 'px'; elm.style.top = (rect.bottom + window.scrollY + 6) + 'px';
+      var w = elm.offsetWidth, h = elm.offsetHeight, right = !pane.hidden && wide() ? pane.getBoundingClientRect().left : document.documentElement.clientWidth;
+      var x = Math.max(8, Math.min((rect.left + rect.right) / 2 - w / 2, right - w - 8)), y = rect.bottom + 8, floor = window.innerHeight - document.getElementById('bar').offsetHeight - 8;
+      if (y + h > floor && rect.top - 8 - h > 8) y = rect.top - 8 - h;
+      elm.style.left = (x + window.scrollX) + 'px'; elm.style.top = (y + window.scrollY) + 'px';
     }
-    function check() { if (!pop.hidden) return; cur = pickSelection(); if (cur) place(btn, cur.rect); else btn.hidden = true; }
+    function check() { if (!pop.hidden || editing) return; cur = pickSelection(); if (cur) { tbEdit.hidden = !cur.editable; place(tb, cur.rect); } else tb.hidden = true; }
     function close() { pop.hidden = true; }
     function add() {
       var t = ta.value.trim(); if (!t) { ta.focus(); return; }
-      store.quotes.push({ quote: cur.quote, where: cur.where, text: t }); save(); close(); renderQuotes(); updateBar();
+      var q = { id: newId(), quote: cur.quote, where: cur.where, text: t };
+      if (cur.path) { q.path = cur.path; q.occ = cur.occ; }
+      store.quotes.push(q); save(); close(); window.getSelection().removeAllRanges();
+      if (q.path) paintPath(q.path);
+      autoOpen(); refresh();
     }
-    // while the pointer is down the selection still changes; the icon waits for the end of the drag
+    // while the pointer is down the selection still changes; the toolbar waits for the end of the drag
     document.addEventListener('pointerdown', function () { down = true; });
     ['pointerup', 'pointercancel'].forEach(function (ev) { document.addEventListener(ev, function () { down = false; setTimeout(check, 0); }); });
     document.addEventListener('selectionchange', function () { clearTimeout(timer); timer = setTimeout(function () { if (!down) check(); }, 200); });
-    btn.onmousedown = function (e) { e.preventDefault(); };   // a press on the icon must not clear the selection
-    btn.onclick = function () { if (!cur) return; btn.hidden = true; pop.querySelector('.qq').textContent = cur.quote; ta.value = ''; place(pop, cur.rect); ta.focus(); };
+    tb.onmousedown = function (e) { e.preventDefault(); };   // a press on the toolbar must not clear the selection
+    tb.querySelector('[data-t="comment"]').onclick = function () { if (!cur) return; tb.hidden = true; pop.querySelector('.qq').textContent = cur.quote; ta.value = ''; place(pop, cur.rect); ta.focus(); };
+    tbEdit.onclick = function () { var c = pickSelection() || cur; if (c && c.editable) startEdit(c); };
     pop.querySelector('[data-q="add"]').onclick = add;
     pop.querySelector('[data-q="cancel"]').onclick = close;
     ta.onkeydown = function (e) { if (e.key === 'Escape') close(); else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) add(); };
+    // select, then type: a printable key replaces the selection, Backspace or Delete removes it
+    document.addEventListener('keydown', function (e) {
+      if (editing) { if (e.key === 'Enter') { e.preventDefault(); finishEdit(true); } else if (e.key === 'Escape') { e.preventDefault(); finishEdit(false); } return; }
+      if (e.key === 'Escape' && !pop.hidden) { close(); return; }
+      var k = e.key, a = document.activeElement;
+      if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || !pop.hidden || !k || !(k.length === 1 || k === 'Backspace' || k === 'Delete')) return;
+      if (a && a.closest && (a.closest('textarea, input, select, [contenteditable]') || (k === ' ' && a.closest('button, a, summary')))) return;
+      var c = pickSelection(); if (!c || !c.editable) return;
+      e.preventDefault(); startEdit(c, k);
+    });
+    // a highlight or a redline opens its entry in the pane
+    document.addEventListener('click', function (e) {
+      var m = e.target.closest && e.target.closest('.qm, .rl'), s = window.getSelection(); if (!m || editing || !m.closest('.wrap') || (s && !s.isCollapsed)) return;
+      var f = m.closest('[data-p]'); showEntry(m.classList.contains('qm') ? 'q:' + m.getAttribute('data-q') : 'e:' + (f ? f.getAttribute('data-p') : ''));
+    }, true);
+    pane.addEventListener('click', function (e) {
+      var t = e.target.closest('button, .rv-e'), row = t && t.closest('.rv-e'); if (!t) return;
+      if (t.classList.contains('rv-close')) openPane(false);
+      else if (t.hasAttribute('data-dgo')) jumpDec(t.getAttribute('data-dgo'));
+      else if (t.hasAttribute('data-clear')) clearSent();
+      else if (!row || e.target.closest('textarea')) return;
+      else if (t.hasAttribute('data-rm')) { removeEntry(row.getAttribute('data-e')); refresh(); }
+      else if (t.classList.contains('rv-t')) editText(row, row.getAttribute('data-e'));
+      else jumpTo(row.getAttribute('data-e'));
+    });
+    document.getElementById('rvbtn').onclick = function () { openPane(pane.hidden); };
   }
   /* ---------- respond ---------- */
-  function countComments() { return Object.keys(store.comments).filter(function (k) { return store.comments[k]; }).length + store.quotes.length; }
   // The bar answers one question: what does the person do next? It shows where they are, and the one
   // action that fits. `sends` is true when the page can send the response itself; else the action copies it.
   var barState = { sends: false, confirming: false };
@@ -413,17 +784,20 @@
     var bar = document.getElementById('bar'); if (!bar) return;
     var sent = document.getElementById('sent'); sent.textContent = ''; sent.className = 'sent';
     var n = openDecs.length, open = openDecs.filter(function (d) { return store.picks[d.id] == null; }), left = open.length;
-    var c = countComments(), k = Object.keys(store.struck).filter(function (x) { return store.struck[x]; }).length;
-    var notes = [c ? plural(c, 'comment') : '', k ? plural(k, 'struck row') : ''].filter(Boolean).join(' and ');
-    var written = c + k + (n - left) > 0, verb = barState.sends ? 'Send' : 'Copy', st, acts;
+    // only what was not sent yet counts: a sent entry stays in the pane, muted, and leaves the next response
+    var un = unsent(), cnt = function (kind) { return un.filter(function (x) { return x.kind === kind; }).length; }, c = cnt('comment'), ed = cnt('edit'), k = cnt('struck');
+    var notes = [c ? plural(c, 'comment') : '', ed ? plural(ed, 'edit') : '', k ? plural(k, 'struck row') : ''].filter(Boolean);
+    notes = notes.length > 1 ? notes.slice(0, -1).join(', ') + ' and ' + notes[notes.length - 1] : notes.join('');
+    document.getElementById('rvbtn').textContent = 'Review' + (un.length ? ' · ' + un.length : '');
+    var written = c + ed + k + (n - left) > 0, verb = barState.sends ? 'Send' : 'Copy', st, acts;
     if (barState.confirming) {
       st = '<b>One more tap locks this design.</b> The agent then starts the work.';
       acts = [['cancel', 'Cancel', ''], ['confirm', 'Confirm lock', 'ok ask']];
     } else if (left) {
-      st = left + ' of ' + plural(n, 'decision') + ' to answer' + (notes ? ' · ' + notes : '') + ' · <a href="#d-' + esc(open[0].id) + '">go to the next</a>';
+      st = left + ' of ' + plural(n, 'decision') + ' to answer' + (notes ? '<span class="bn"> · ' + notes + '</span>' : '') + ' · <a href="#d-' + esc(open[0].id) + '">go to the next</a>';
       acts = [['send', verb + ' answers', written ? '' : 'off']];
     } else if (n) {
-      st = (n > 1 ? 'All ' + n + ' decisions answered' : 'The decision is answered') + (notes ? ' · ' + notes : '');
+      st = (n > 1 ? 'All ' + n + ' decisions answered' : 'The decision is answered') + (notes ? '<span class="bn"> · ' + notes + '</span>' : '');
       acts = [['send', verb + ' answers', 'send']];
     } else if (notes) {
       st = notes.charAt(0).toUpperCase() + notes.slice(1) + ' to send';
@@ -452,17 +826,24 @@
       });
       out.push('');
     }
-    var struck = Object.keys(store.struck).filter(function (k) { return store.struck[k]; });
+    // an edit is the field's path, its place, and the old and the new text as a diff
+    var eds = unsent().filter(function (x) { return x.kind === 'edit'; });
+    if (eds.length) {
+      out.push('## Edits');
+      eds.forEach(function (x, n) { if (n) out.push(''); out.push('`' + x.path + '` (' + x.where + ')', '```diff', '- ' + x.ed.was, '+ ' + x.ed.now, '```'); });
+      out.push('');
+    }
+    var struck = Object.keys(store.struck).filter(function (k) { return store.struck[k] && !sentId('s:' + k); });
     if (struck.length) {
       out.push('## Struck');
       struck.forEach(function (k) { out.push('- ' + store.struck[k]); });
       out.push('');
     }
-    var cs = Object.keys(store.comments).filter(function (k) { return store.comments[k]; });
-    if (cs.length || store.quotes.length) {
+    var cs = Object.keys(store.comments).filter(function (k) { return store.comments[k] && !sentId('c:' + k); }), qs = store.quotes.filter(function (q) { return !sentId('q:' + q.id); });
+    if (cs.length || qs.length) {
       out.push('## Comments');
-      cs.forEach(function (k) { var b = document.querySelector('[data-c="' + k.replace(/"/g, '\\"') + '"]'); out.push('- **' + (b ? b.getAttribute('data-label') : k) + '**'); store.comments[k].split('\n').forEach(function (l) { out.push('  > ' + l); }); });
-      store.quotes.forEach(function (q) { out.push('- **' + q.where + '** › "' + q.quote + '"'); q.text.split('\n').forEach(function (l) { out.push('  > ' + l); }); });
+      cs.forEach(function (k) { out.push('- **' + labelOf(k) + '**'); store.comments[k].split('\n').forEach(function (l) { out.push('  > ' + l); }); });
+      qs.forEach(function (q) { out.push('- **' + q.where + '** › "' + q.quote + '"' + (q.path ? ' (`' + q.path + '`)' : '')); String(q.text || '').split('\n').forEach(function (l) { out.push('  > ' + l); }); });
       out.push('');
     }
     var left = openDecs.filter(function (d) { return store.picks[d.id] == null; }).length;
@@ -472,6 +853,7 @@
   }
   function openSheet(lock) {
     var sheet = document.getElementById('sheet'); sheet.classList.add('show');
+    sheetSnap = snapshot();   // what this response holds: Copy marks it sent
     var ta = sheet.querySelector('textarea'); ta.value = responseMarkdown(lock); document.getElementById('copied').textContent = '';
   }
 
@@ -489,17 +871,20 @@
     if (P.examples && P.examples.length) h += '<div class="exstrip" role="note"><b>Examples on this page.</b> ' + sp('examplesNote', nl(P.examplesNote)) + P.examples.map(function (e, j) { return '<span class="exb"><b' + pa('examples[' + j + '].name') + '>' + esc(e.name) + '</b>' + sp('examples[' + j + '].text', nl(e.text)) + '</span>'; }).join('') + '</div>';
     if (P.blocks.length > 4) h += '<nav class="toc" aria-label="Sections">' + P.blocks.map(function (b, i) { var id = b.id || b.kind + (b.kind === 'section' ? i : ''); var label = b.title && b.kind === 'section' ? b.title : (TOC_TITLES[b.kind] || b.title || b.kind); if (b.kind === 'decisions' && openDecs.length) label += ' · ' + openDecs.length + ' open'; return '<a href="#' + esc(id) + '"' + (b.kind === 'section' && b.title ? pa('blocks[' + i + '].title') : '') + '>' + esc(label) + '</a>'; }).join('') + '</nav>';
     h += P.blocks.map(renderBlock).join('');
-    h += '<section class="block" id="qlist" hidden></section></div>';
-    h += '<button type="button" class="qbtn" id="qbtn" hidden aria-label="Comment on the selected text" title="Comment on the selected text"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M3 4h14v9H9l-4 3v-3H3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button>';
+    h += '</div>';
+    h += '<div class="qbar" id="qbar" role="toolbar" aria-label="The selected text" hidden><button type="button" data-t="comment" title="Comment on the selected words"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M3 4h14v9H9l-4 3v-3H3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>Comment</button>' +
+         '<button type="button" data-t="edit" title="Change the selected words (or just type over them)"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M4 16l1-4 8.5-8.5 3 3L8 15zM12 5l3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>Edit</button></div>';
     h += '<div class="qpop" id="qpop" hidden><blockquote class="qq"></blockquote><textarea aria-label="Your comment on the selected text" placeholder="What should change, or what is unclear"></textarea><div class="row"><button type="button" class="btn pri" data-q="add">Add comment</button><button type="button" class="btn" data-q="cancel">Cancel</button></div></div>';
-    h += '<div class="bar" id="bar"><span class="state"></span><span class="sent" id="sent" role="status"></span><span class="acts"></span></div>';
+    h += '<div class="bar" id="bar"><span class="state"></span><span class="sent" id="sent" role="status"></span><button type="button" class="btn rvbtn" id="rvbtn" aria-controls="review" aria-expanded="false">Review</button><span class="acts"></span></div>';
+    h += '<aside class="review" id="review" aria-label="Your review" hidden><div class="rv-head"><h2>Your review</h2><button type="button" class="rv-close" aria-label="Close your review">×</button></div><div class="rv-body"></div></aside>';
     h += '<div class="sheet" id="sheet"><div class="pane"><h2>Your response</h2><p class="sub">Copy this text and paste it in the chat. Your answers and struck rows are decisions; your comments are feedback.</p><textarea readonly aria-label="Your response, as text to paste in the chat"></textarea><div class="row"><button type="button" class="btn pri" id="copy">Copy response</button><button type="button" class="btn" id="close">Close</button><span class="sub" id="copied"></span></div></div></div>';
     document.body.innerHTML = h;
     renderMap(); bindStory();
     bindComments(document); bindCalls(document); bindDecisions(document); bindGo(document);
-    renderQuotes(); bindQuotes();
+    decorate(document); bindReview(); if (store.pane) openPane(true, true);
     document.getElementById('copy').onclick = function () {
       var ta = document.querySelector('#sheet textarea'); ta.select();
+      markSent(sheetSnap); refresh();   // what the reader copies counts as sent
       var done = function () { document.getElementById('copied').textContent = 'copied'; };
       if (navigator.clipboard) navigator.clipboard.writeText(ta.value).then(done, function () { document.execCommand('copy'); done(); }); else { document.execCommand('copy'); done(); }
     };
@@ -507,10 +892,15 @@
     // A page that is served can send the response itself, and reloads when a newer page takes its place.
     // A page opened as a file cannot: its action copies the response, for the person to paste in the chat.
     var stale = false, note = document.getElementById('sent'), bar = document.getElementById('bar');
+    // the review pane ends where the bar starts, so it never covers the bar
+    var barH = function () { document.documentElement.style.setProperty('--barh', bar.offsetHeight + 'px'); };
+    if (window.ResizeObserver) new ResizeObserver(barH).observe(bar); barH();
     function send(lock) {
+      var snap = snapshot();
       note.textContent = 'Sending…';
       fetch('_respond', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: responseMarkdown(lock) }).then(function (r) { return r.ok ? r.json() : Promise.reject(); }).then(function (j) {
         // The response is kept until the agent reads it, so an agent that is at work is not a failure.
+        markSent(snap); updateBar();
         note.classList.toggle('locked', !!lock); note.textContent = (lock ? 'Locked. ' : 'Sent. ') + (j.listening ? 'The agent has it.' : 'The agent reads it when it is free.');
       }).catch(function () { note.textContent = ''; openSheet(lock); document.getElementById('copied').textContent = 'Could not send. Copy this and paste it in the chat.'; });
     }
