@@ -11,7 +11,7 @@
   function pk(base, k) { return /^[A-Za-z_$][\w$]*$/.test(k) ? (base ? base + '.' + k : k) : base + '["' + String(k).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"]'; }
   function sp(p, html) { return p && html ? '<span' + pa(p) + '>' + html + '</span>' : html; }
   function el(html) { var t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; }
-  var store = { picks: {}, comments: {}, struck: {}, quotes: [], edits: {}, sent: {} };
+  var store = { picks: {}, other: {}, comments: {}, struck: {}, quotes: [], edits: {}, sent: {} };
   function save() { try { localStorage.setItem('visual-plan:' + P.title, JSON.stringify(store)); } catch (e) {} }
 
   /* ---------- blocks ---------- */
@@ -19,11 +19,9 @@
   var TOC_TITLES = { today: 'Today', design: 'Design', map: 'Map', terms: 'Terms', traces: 'Traces', constraints: 'Constraints', data: 'Data models', decisions: 'Decisions', risks: 'Risks', scope: 'Not in this plan', reused: 'Reused' };
 
   var FOLDED = { terms: 1, traces: 1, constraints: 1, data: 1, risks: 1, reused: 1 };
-  function commentBtn(key, label) {
-    var has = store.comments[key] ? ' has' + (sentId('c:' + key) ? ' sent' : '') : '';
-    return '<button type="button" class="cbtn' + has + '" data-c="' + esc(key) + '" data-label="' + esc(label || key) + '" title="Comment on this part">' + (has ? 'comment ✓' : 'comment') + '</button>';
-  }
-  function card(key, inner, label) { return '<div class="card">' + commentBtn(key, label || strip(inner).slice(0, 60)) + inner + '</div>'; }
+  // A part of the page carries its key (data-c) and the label the response names it by (data-label).
+  function ca(key, label) { return ' data-c="' + esc(key) + '" data-label="' + esc(label || key) + '"'; }
+  function card(key, inner, label) { return '<div class="card"' + ca(key, label || strip(inner).slice(0, 60)) + '>' + inner + '</div>'; }
   function strip(h) { var t = document.createElement('div'); t.innerHTML = h; return (t.textContent || '').replace(/\s+/g, ' ').trim(); }
   function list(items, p) { return '<ul>' + items.map(function (i, n) { return '<li' + (p ? pa(p + '[' + n + ']') : '') + '>' + nl(i) + '</li>'; }).join('') + '</ul>'; }
   // A newline the author writes in a text field is a line break on the page. Not inside <pre> or <svg>, and not
@@ -57,7 +55,7 @@
         break;
       case 'terms':
         h += '<div class="termflow">' + (b.cards || []).map(function (c, j) {
-          return (j ? '<span class="sep" aria-hidden="true">→</span>' : '') + '<div class="tcard">' + commentBtn(id + '/term/' + j, c.term) + '<span class="term ' + esc(c.cls || 'car') + '"' + pa(bp + '.cards[' + j + '].term') + '>' + esc(c.term) + '</span><b class="tt"' + pa(bp + '.cards[' + j + '].title') + '>' + c.title + '</b><p' + pa(bp + '.cards[' + j + '].text') + '>' + nl(c.text) + '</p>' + (c.example ? '<p class="ex"' + pa(bp + '.cards[' + j + '].example') + '>' + nl(c.example) + '</p>' : '') + '</div>';
+          return (j ? '<span class="sep" aria-hidden="true">→</span>' : '') + '<div class="tcard"' + ca(id + '/term/' + j, c.term) + '><span class="term ' + esc(c.cls || 'car') + '"' + pa(bp + '.cards[' + j + '].term') + '>' + esc(c.term) + '</span><b class="tt"' + pa(bp + '.cards[' + j + '].title') + '>' + c.title + '</b><p' + pa(bp + '.cards[' + j + '].text') + '>' + nl(c.text) + '</p>' + (c.example ? '<p class="ex"' + pa(bp + '.cards[' + j + '].example') + '>' + nl(c.example) + '</p>' : '') + '</div>';
         }).join('') + '</div>';
         if (b.extra && b.extra.length) h += '<div class="grid2" style="margin-top:14px">' + b.extra.map(function (x, j) { return card(id + '/' + j, '<h3' + pa(bp + '.extra[' + j + '].title') + '>' + x.title + '</h3><p' + pa(bp + '.extra[' + j + '].html') + '>' + nl(x.html) + '</p>', strip(x.title)); }).join('') + '</div>';
         break;
@@ -66,8 +64,8 @@
         if (b.cards && b.cards.length) h += '<div class="grid2"' + (b.calls ? ' style="margin-top:14px"' : '') + '>' + b.cards.map(function (c, j) { return card(id + '/' + j, '<h3>' + (c.badge ? tag(c.badge) : '') + sp(bp + '.cards[' + j + '].title', c.title) + '</h3><p' + pa(bp + '.cards[' + j + '].html') + '>' + nl(c.html) + '</p>', strip(c.title)); }).join('') + '</div>';
         break;
       case 'constraints':
-        h += '<div class="tblwrap"><table class="deftable"><tr><th style="width:34%">Constraint</th><th style="width:20%">Applied by</th><th>Keep, or flag</th><th class="ccol"></th></tr>' +
-             b.rows.map(function (r, k) { return '<tr><td' + pa(bp + '.rows[' + k + '].value') + '>' + nl(r.value) + '</td><td' + pa(bp + '.rows[' + k + '].by') + '>' + nl(r.by) + '</td><td>' + (r.badge ? tag(r.badge) : '') + sp(bp + '.rows[' + k + '].text', nl(r.text)) + '</td><td class="ccol">' + commentBtn(id + '/row/' + k, strip(r.value)) + '</td></tr>'; }).join('') + '</table></div>';
+        h += '<div class="tblwrap"><table class="deftable"><tr><th style="width:34%">Constraint</th><th style="width:20%">Applied by</th><th>Keep, or flag</th></tr>' +
+             b.rows.map(function (r, k) { return '<tr' + ca(id + '/row/' + k, strip(r.value)) + '><td' + pa(bp + '.rows[' + k + '].value') + '>' + nl(r.value) + '</td><td' + pa(bp + '.rows[' + k + '].by') + '>' + nl(r.by) + '</td><td>' + (r.badge ? tag(r.badge) : '') + sp(bp + '.rows[' + k + '].text', nl(r.text)) + '</td></tr>'; }).join('') + '</table></div>';
         break;
       case 'data':
         h += '<div class="grid2">' + b.cards.map(function (c, j) { return card(id + '/' + j, '<h3>' + (c.badge ? tag(c.badge) : '') + sp(bp + '.cards[' + j + '].title', c.title) + '</h3>' + sp(bp + '.cards[' + j + '].html', nl(c.html)), strip(c.title)); }).join('') + '</div>';
@@ -120,19 +118,21 @@
   function renderDecisions(b, id, bp) {
     var h = '';
     if (b.settled && b.settled.length) {
-      h += '<details class="fold"><summary><h3 class="openhead">' + tag('settled') + b.settled.length + ' decisions taken</h3><span class="sum">what each follows from, and what was considered</span></summary><div class="tblwrap"><table class="deftable"><tr><th style="width:38%">Decision</th><th style="width:26%">Follows from</th><th>Considered</th><th class="ccol"></th></tr>' +
-           b.settled.map(function (r, k) { return '<tr><td' + pa(bp + '.settled[' + k + '].decision') + '>' + nl(r.decision) + '</td><td' + pa(bp + '.settled[' + k + '].from') + '>' + nl(r.from) + '</td><td' + (nl(r.considered) ? pa(bp + '.settled[' + k + '].considered') : '') + '>' + (nl(r.considered) || '—') + '</td><td class="ccol">' + commentBtn(id + '/settled/' + k, strip(r.decision).slice(0, 60)) + '</td></tr>'; }).join('') + '</table></div></details>';
+      h += '<details class="fold"><summary><h3 class="openhead">' + tag('settled') + b.settled.length + ' decisions taken</h3><span class="sum">what each follows from, and what was considered</span></summary><div class="tblwrap"><table class="deftable"><tr><th style="width:38%">Decision</th><th style="width:26%">Follows from</th><th>Considered</th></tr>' +
+           b.settled.map(function (r, k) { return '<tr' + ca(id + '/settled/' + k, strip(r.decision).slice(0, 60)) + '><td' + pa(bp + '.settled[' + k + '].decision') + '>' + nl(r.decision) + '</td><td' + pa(bp + '.settled[' + k + '].from') + '>' + nl(r.from) + '</td><td' + (nl(r.considered) ? pa(bp + '.settled[' + k + '].considered') : '') + '>' + (nl(r.considered) || '—') + '</td></tr>'; }).join('') + '</table></div></details>';
     }
     if (b.open && b.open.length) {
       h += '<h3 class="openhead">Open decisions · ' + b.open.length + '</h3><p class="sub">Click an option to see its details. Press <b>Choose</b> to answer. The first option is the recommendation.</p>';
       b.open.forEach(function (d, n) {
         var pick = store.picks[d.id], op = bp + '.open[' + n + ']';
-        h += '<div class="dec" id="d-' + esc(d.id) + '" data-dec="' + esc(d.id) + '">' + commentBtn('decision/' + d.id, 'Decision ' + (n + 1) + ' · ' + strip(d.title)) + '<h3>' + tag(pick != null ? 'answered' : 'open') + (n + 1) + ' · ' + sp(op + '.title', d.title) + '</h3><p class="ctx"' + pa(op + '.context') + '>' + nl(d.context).replace(/(?:\s|<br>)*<b>(Why now|Known|Affected)/g, '<br><b>$1') + '</p><div class="opts">';
+        h += '<div class="dec" id="d-' + esc(d.id) + '" data-dec="' + esc(d.id) + '"' + ca('decision/' + d.id, 'Decision ' + (n + 1) + ' · ' + strip(d.title)) + '><h3>' + tag(pick != null ? 'answered' : 'open') + (n + 1) + ' · ' + sp(op + '.title', d.title) + '</h3><p class="ctx"' + pa(op + '.context') + '>' + nl(d.context).replace(/(?:\s|<br>)*<b>(Why now|Known|Affected)/g, '<br><b>$1') + '</p><div class="opts">';
         d.options.forEach(function (o, i) {
           var chosen = pick === i, oo = op + '.options[' + i + ']';
           h += '<button type="button" class="opt" data-i="' + i + '" aria-expanded="' + (i === 0 && pick == null) + '">' + (i === 0 ? tag('recommended') : '') + sp(oo + '.label', o.label) + (chosen ? '<span class="pick">✓ your answer</span>' : '') + '</button>' +
                '<div class="optd' + ((i === 0 && pick == null) || chosen ? ' show' : '') + '"><dl><dt>How</dt><dd' + pa(oo + '.how') + '>' + nl(o.how) + '</dd><dt>Gains</dt><dd' + pa(oo + '.gains') + '>' + nl(o.gains) + '</dd><dt>Costs</dt><dd' + pa(oo + '.costs') + '>' + nl(o.costs) + '</dd><dt>Effort / risk</dt><dd' + pa(oo + '.effort') + '>' + nl(o.effort) + '</dd><dt>Reversible?</dt><dd' + pa(oo + '.reversible') + '>' + nl(o.reversible) + '</dd></dl><button type="button" class="btn choose" data-i="' + i + '">' + (chosen ? 'Chosen · undo' : 'Choose this option') + '</button></div>';
         });
+        h += '<button type="button" class="opt other" data-i="other" aria-expanded="' + (pick === 'other') + '">Other…' + (pick === 'other' ? '<span class="pick">✓ your answer</span>' : '') + '</button>' +
+             '<div class="optd' + (pick === 'other' ? ' show' : '') + '"><label class="oth">Your own answer<textarea rows="3" aria-label="Your own answer to decision ' + (n + 1) + '">' + esc(pick === 'other' ? store.other[d.id] : '') + '</textarea></label><button type="button" class="btn use">' + (pick === 'other' ? 'Chosen · undo' : 'Use this answer') + '</button></div>';
         h += '</div></div>';
       });
     } else if (!b.settled || !b.settled.length) {
@@ -145,7 +145,8 @@
   var mapBlock = null, mapPath = '', N = {}, parentOf = {}, current = null, decBlock = null, openDecs = [];
   function init() {
     try { var saved = localStorage.getItem('visual-plan:' + P.title); if (saved) store = JSON.parse(saved); } catch (e) {}
-    ['picks', 'comments', 'struck', 'edits', 'sent'].forEach(function (k) { if (!store[k] || typeof store[k] !== 'object') store[k] = {}; });
+    ['picks', 'other', 'comments', 'struck', 'edits', 'sent'].forEach(function (k) { if (!store[k] || typeof store[k] !== 'object') store[k] = {}; });
+    Object.keys(store.picks).forEach(function (k) { if (store.picks[k] === 'other' && !store.other[k]) delete store.picks[k]; });   // an Other answer is its text
     // a comment on selected text from an older page has no id and no path: it gets an id, and stays without a highlight
     var fixed = false; store.quotes = (store.quotes || []).filter(function (q) { return q && q.quote; });
     store.quotes.forEach(function (q) { if (!q.id) { q.id = newId(); fixed = true; } if (q.text == null) q.text = ''; });
@@ -165,6 +166,7 @@
     decBlock = P.blocks.filter(function (b) { return b.kind === 'decisions'; })[0];
     openDecs = decBlock && decBlock.open ? decBlock.open : [];
     orderPlan();
+    adoptQuotes();
   }
 
   function np(id) { return pk(mapPath, id); }
@@ -238,7 +240,7 @@
     current = id;
     var c = N[id], nid = np(id), detail = document.getElementById('detail'), h = '';
     h += '<div class="dt-head"><div><div class="badges">' + (c.badges || []).map(function (b, j) { return '<span class="bdg ' + esc(b[0]) + '">' + (b[1] ? '<b' + pa(nid + '.badges[' + j + '][1]') + '>' + esc(b[1]) + '</b>' : '') + sp(nid + '.badges[' + j + '][2]', esc(b[2])) + '</span>'; }).join('') + '</div>';
-    h += '<h2' + pa(nid + '.title') + '>' + esc(c.title) + '</h2></div><div class="dt-actions">' + commentBtn('node/' + id, strip(c.title)) + '<button class="btn" type="button" data-back>← Back</button></div></div>';
+    h += '<h2' + pa(nid + '.title') + '>' + esc(c.title) + '</h2></div><div class="dt-actions"><button class="btn" type="button" data-back>← Back</button></div></div>';
     if (c.one) h += '<p class="one"' + pa(nid + '.one') + '>' + nl(c.one) + '</p>';
     var hasPorts = c['in'] || c.out;
     h += '<div class="io' + (hasPorts ? '' : ' noports') + '">' + (c['in'] ? portHtml('Input', c['in'], 'From', nid + '.in') : '') +
@@ -247,7 +249,7 @@
     if (c.example) h += '<div class="cols"><div><div class="lbl"' + (c.exampleLabel ? pa(nid + '.exampleLabel') : '') + '>' + esc(c.exampleLabel || 'Example') + '</div><div class="box"><pre' + pa(nid + '.example') + '>' + esc(c.example) + '</pre></div></div></div>';
     var sib = siblings(id), i = sib.indexOf(id);
     if (sib.length > 1) { var prev = sib[(i - 1 + sib.length) % sib.length], next = sib[(i + 1) % sib.length]; h += '<div class="nav"><button type="button" class="btn" data-go="' + esc(prev) + '">← ' + sp(np(prev) + '.title', esc(N[prev].title)) + '</button><button type="button" class="btn" data-go="' + esc(next) + '">' + sp(np(next) + '.title', esc(N[next].title)) + ' →</button></div>'; }
-    detail.innerHTML = h;
+    detail.innerHTML = h; detail.setAttribute('data-c', 'node/' + id); detail.setAttribute('data-label', strip(c.title) || 'node/' + id);
     var note = detail.querySelector('#note');
     function show(name) {
       detail.querySelectorAll('[data-n]').forEach(function (b) { var on = b.getAttribute('data-n') === name; b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.classList.toggle('on', on); });
@@ -264,7 +266,7 @@
     if (first) show(first.getAttribute('data-n'));
     detail.querySelectorAll('[data-n]').forEach(function (b) { b.onclick = function () { show(b.getAttribute('data-n')); }; });
     detail.querySelector('[data-back]').onclick = function () { var p = parentOf[id]; if (p && p !== mapBlock.root) openDirect(p); else goHome(); };
-    bindGo(detail); bindComments(detail); bindCalls(detail); decorate(detail);
+    bindGo(detail); bindCalls(detail); decorate(detail);
   }
   function bindGo(root) { root.querySelectorAll('[data-go]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); openDirect(b.getAttribute('data-go')); }; }); }
   function crumbs(id) {
@@ -312,19 +314,6 @@
   }
 
   /* ---------- comments, strikes, picks ---------- */
-  function bindComments(root) {
-    root.querySelectorAll('.cbtn').forEach(function (b) {
-      b.onclick = function () {
-        var key = b.getAttribute('data-c'), host = b.closest('.dt-actions') ? b.closest('.detail') : b.parentElement, box = host.querySelector('.cbox');
-        if (box) { box.remove(); return; }
-        box = el('<div class="cbox"><label>Comment on ' + esc(b.getAttribute('data-label')) + '<textarea placeholder="What should change, or what is unclear">' + esc(store.comments[key] || '') + '</textarea></label></div>');
-        if (b.closest('.dt-actions')) host.querySelector('.dt-head').insertAdjacentElement('afterend', box); else host.appendChild(box);
-        var ta = box.querySelector('textarea'); ta.focus();
-        ta.oninput = function () { store.comments[key] = ta.value.trim(); if (!store.comments[key]) delete store.sent['c:' + key]; b.classList.toggle('has', !!store.comments[key]); b.textContent = store.comments[key] ? 'comment ✓' : 'comment'; save(); refresh(); };
-        ta.onchange = function () { if (store.comments[key]) autoOpen(); };   // the pane opens once, when the reader leaves the box
-      };
-    });
-  }
   function bindCalls(root) {
     root.querySelectorAll('.cl-rail').forEach(function (r) {
       r.onclick = function () { var row = r.parentElement, k = row.getAttribute('data-row'); store.struck[k] = store.struck[k] ? '' : row.getAttribute('data-name'); if (!store.struck[k]) delete store.sent['s:' + k]; row.classList.toggle('struck', !!store.struck[k]); save(); if (store.struck[k]) autoOpen(); refresh(); };
@@ -342,17 +331,36 @@
           if (!open) { b.setAttribute('aria-expanded', 'true'); b.nextElementSibling.classList.add('show'); }
         };
       });
+      // v is an option index, 'other' or null; one place paints every sign of it
+      function paintPick() {
+        var v = store.picks[id], t = dec.querySelector('h3 .tag'), st = v == null ? 'open' : 'answered';
+        dec.querySelectorAll('.opt').forEach(function (o) { var p = o.querySelector('.pick'); if (p) p.remove(); if (String(v) === o.getAttribute('data-i')) o.insertAdjacentHTML('beforeend', '<span class="pick">✓ your answer</span>'); });
+        dec.querySelectorAll('.choose').forEach(function (x) { x.textContent = String(v) === x.getAttribute('data-i') ? 'Chosen · undo' : 'Choose this option'; });
+        use.textContent = v === 'other' ? 'Chosen · undo' : 'Use this answer';
+        if (t) { t.className = 'tag ' + st; t.textContent = st; }
+        refresh();
+      }
       dec.querySelectorAll('.choose').forEach(function (c) {
         c.onclick = function () {
           var i = +c.getAttribute('data-i');
-          if (store.picks[id] === i) { delete store.picks[id]; i = -1; } else store.picks[id] = i;
-          save();
-          dec.querySelectorAll('.opt').forEach(function (o, k) { var p = o.querySelector('.pick'); if (p) p.remove(); if (k === i) o.insertAdjacentHTML('beforeend', '<span class="pick">✓ your answer</span>'); });
-          dec.querySelectorAll('.choose').forEach(function (x, k) { x.textContent = k === i ? 'Chosen · undo' : 'Choose this option'; });
-          var t = dec.querySelector('h3 .tag'), st = i < 0 ? 'open' : 'answered'; if (t) { t.className = 'tag ' + st; t.textContent = st; }
-          refresh();
+          if (store.picks[id] === i) delete store.picks[id]; else store.picks[id] = i;
+          delete store.other[id]; ta.value = '';   // a listed option replaces an Other answer
+          save(); paintPick();
         };
       });
+      // the reader's own answer: leaving the field, or the button, picks it; no text is no answer
+      var ta = dec.querySelector('.oth textarea'), use = dec.querySelector('.use'), was = null;
+      function takeOther() {
+        var v = ta.value.trim();
+        if (v) { store.picks[id] = 'other'; store.other[id] = v; } else { delete store.other[id]; if (store.picks[id] === 'other') delete store.picks[id]; }
+        save(); paintPick();
+      }
+      ta.onblur = takeOther;
+      use.onpointerdown = function () { was = store.picks[id] === 'other'; };   // the press leaves the field first: it must not undo what it just picked
+      use.onclick = function () {
+        var undo = was != null ? was : store.picks[id] === 'other'; was = null;
+        if (undo) { delete store.picks[id]; delete store.other[id]; ta.value = ''; save(); paintPick(); } else { takeOther(); if (!ta.value.trim()) ta.focus(); }
+      };
     });
   }
 
@@ -386,6 +394,16 @@
 
   // Page order: each plan field gets its place in the data; the top level, a block and a node list their keys in the order the page shows them.
   var TOP = ['title', 'status', 'opening', 'done', 'examplesNote', 'examples', 'blocks'], BLOCKFIRST = ['title', 'summary', 'sub', 'label'], NODEFIRST = ['badges', 'title', 'one', 'in', 'view', 'notes', 'out', 'exampleLabel', 'example'];
+  // A comment that an earlier build saved has no field path: find its words in the plan, so it can jump and show its mark.
+  function adoptQuotes() {
+    var paths = Object.keys(VALS).filter(function (p) { return !/(\.svg|\.kind|\.file|\.srcdoc|\.cls|\.type)$|^retired|^profile$/.test(p); }).sort(function (a, b) { return ORDER[a] - ORDER[b]; }), fixed = false;
+    store.quotes.forEach(function (q) {
+      if (q.path || !q.quote) return;
+      var words = String(q.quote).replace(/…$/, '').replace(/\s+/g, ' ').trim(); if (!words) return;
+      for (var i = 0; i < paths.length; i++) if (strip(VALS[paths[i]]).indexOf(words) >= 0) { q.path = paths[i]; q.quote = words; q.occ = 0; fixed = true; break; }
+    });
+    if (fixed) save();
+  }
   function orderPlan() {
     var seq = 0;
     (function walk(v, path) {
@@ -422,7 +440,7 @@
     return bp;
   }
   function labelOf(k) {
-    var b = byAttr('.cbtn[data-c]', 'data-c', k)[0]; if (b) return b.getAttribute('data-label');
+    var b = byAttr('[data-c]', 'data-c', k)[0]; if (b) return b.getAttribute('data-label');
     var m = /^node\/(.+)$/.exec(k); if (m && N[m[1]]) return strip(N[m[1]].title);
     var bi = blockIds[k.split('/')[0]], bl = bi != null ? P.blocks[bi] : null;
     return bl ? strip(bl.title || KIND_TITLES[bl.kind] || k) : k;
@@ -430,7 +448,7 @@
 
   // The text of an element as the reader sees it: whitespace collapsed, a line break or a block edge is one space, and
   // the struck words of an edit left out. Each character keeps its place in the DOM, so a range maps both ways.
-  function skipText(e) { return e.tagName === 'SCRIPT' || e.tagName === 'STYLE' || e.classList.contains('cbtn') || e.classList.contains('rl-del') || (e.tagName === 'DEL' && e.classList.contains('rl')); }
+  function skipText(e) { return e.tagName === 'SCRIPT' || e.tagName === 'STYLE' || e.tagName === 'TEXTAREA' || e.classList.contains('rl-del') || (e.tagName === 'DEL' && e.classList.contains('rl')); }
   function textModel(root) {
     var t = '', map = [];
     function push(c, n, o) { if (c === ' ' && (!t || t.charAt(t.length - 1) === ' ')) return; t += c; map.push([n, o]); }
@@ -463,11 +481,10 @@
   }
   function editable(f) { return !!f && !f.closest('button, a, summary, svg, nav, .bar, .sheet, .review') && !KEYPATH.test(f.getAttribute('data-p')); }
 
-  // The comment keeps the selected words and the part of the page they are in (the label of the nearest comment control).
+  // The comment keeps the selected words and the part of the page they are in (the label of the nearest part that has one).
   function whereOf(node) {
     for (var e = node && node.nodeType === 1 ? node : node && node.parentElement; e && e !== document.body; e = e.parentElement) {
-      var b = e.classList.contains('detail') ? e.querySelector('.dt-actions .cbtn') : e.tagName === 'TR' ? e.querySelector('.ccol .cbtn') : e.querySelector(':scope > .cbtn');
-      if (b) return b.getAttribute('data-label');
+      if (e.hasAttribute('data-label')) return e.getAttribute('data-label');
       if (e.classList.contains('block')) { var h2 = e.querySelector('h2'); if (h2) return h2.textContent.replace(/\s+/g, ' ').trim(); }
     }
     return 'The opening';
@@ -476,7 +493,7 @@
   function pickSelection() {
     var s = window.getSelection(); if (!s || s.isCollapsed || !s.rangeCount) return null;
     var r = s.getRangeAt(0), ae = elOf(r.commonAncestorContainer);
-    if (!ae || !ae.closest('.wrap') || ae.closest('textarea, .cbox, [contenteditable]')) return null;
+    if (!ae || !ae.closest('.wrap') || ae.closest('textarea, [contenteditable]')) return null;
     var sn = elOf(r.startContainer.nodeType === 1 && r.startContainer.childNodes[r.startOffset] || r.startContainer), field = sn && sn.closest('[data-p]');
     var m = textModel(field || ae), i = idxAt(m, r.startContainer, r.startOffset), j = field && !field.contains(r.endContainer) ? m.text.length : idxAt(m, r.endContainer, r.endOffset);
     var ij = snap(m.text, i, j); i = ij[0]; j = ij[1];
@@ -606,6 +623,7 @@
   function sentId(id) { var v = valueOf(id); return v != null && store.sent[id] === v; }
   function entries() {
     var out = [];
+    // a comment on a whole part, from an older page: it can no longer be made, but it is kept, shown, edited, removed and sent
     Object.keys(store.comments).forEach(function (k) { if (store.comments[k]) out.push({ id: 'c:' + k, kind: 'comment', where: labelOf(k), text: store.comments[k], at: keyPath(k), sub: -2 }); });
     store.quotes.forEach(function (q) { out.push({ id: 'q:' + q.id, kind: 'comment', where: q.where, quote: q.quote, text: q.text, at: q.path, sub: q.path ? Math.max(0, occAt(strip(VALS[q.path] || ''), q.quote, q.occ || 0)) : 0, gone: !!q.path && !quoteFound(q) }); });
     Object.keys(store.edits).forEach(function (p) { out.push({ id: 'e:' + p, kind: 'edit', path: p, where: store.edits[p].where || p, ed: store.edits[p], at: p, sub: -1 }); });
@@ -624,21 +642,13 @@
   function markStates() {
     document.querySelectorAll('.wrap .qm[data-q]').forEach(function (m) { m.classList.toggle('sent', sentId('q:' + m.getAttribute('data-q'))); });
     document.querySelectorAll('.wrap .edited[data-p]').forEach(function (e) { e.classList.toggle('sent', sentId('e:' + e.getAttribute('data-p'))); });
-    document.querySelectorAll('.cbtn[data-c]').forEach(function (b) { b.classList.toggle('sent', !!store.comments[b.getAttribute('data-c')] && sentId('c:' + b.getAttribute('data-c'))); });
     document.querySelectorAll('.cl-row[data-row]').forEach(function (r) { r.classList.toggle('sent', sentId('s:' + r.getAttribute('data-row'))); });
   }
   function refresh() { markStates(); renderPane(); updateBar(); }
-  function syncCbtn(k) {
-    byAttr('.cbtn[data-c]', 'data-c', k).forEach(function (b) {
-      var has = !!store.comments[k], host = b.closest('.dt-actions') ? b.closest('.detail') : b.parentElement, box = host && host.querySelector('.cbox');
-      b.classList.toggle('has', has); b.textContent = has ? 'comment ✓' : 'comment';
-      if (box && !has) box.remove(); else if (box) box.querySelector('textarea').value = store.comments[k];
-    });
-  }
   function removeEntry(id) {
     var t = id.charAt(0), k = id.slice(2), q;
     delete store.sent[id];
-    if (t === 'c') { delete store.comments[k]; syncCbtn(k); }
+    if (t === 'c') delete store.comments[k];
     else if (t === 's') { delete store.struck[k]; byAttr('.cl-row', 'data-row', k).forEach(function (r) { r.classList.remove('struck', 'sent'); }); }
     else if (t === 'e') { delete store.edits[k]; paintPath(k); }   // revert: the pristine text everywhere
     else if ((q = quoteById(k))) { store.quotes.splice(store.quotes.indexOf(q), 1); if (q.path) paintPath(q.path); }
@@ -646,7 +656,7 @@
   }
   function setText(id, v) {
     var k = id.slice(2), q; v = v.trim();
-    if (id.charAt(0) === 'c') { store.comments[k] = v; syncCbtn(k); } else if ((q = quoteById(k))) q.text = v;
+    if (id.charAt(0) === 'c') store.comments[k] = v; else if ((q = quoteById(k))) q.text = v;
     save();
   }
   function clearSent() { entries().filter(function (x) { return x.sent; }).forEach(function (x) { removeEntry(x.id); }); refresh(); }
@@ -666,29 +676,29 @@
     var a = document.activeElement; if (a && a.tagName === 'TEXTAREA' && pane.contains(a)) return;   // the reader is typing in it
     var list = entries(), h = '';
     if (openDecs.length) h += '<h3 class="rv-sec">Decisions</h3><ol class="rv-decs">' + openDecs.map(function (d, n) {
-      var i = store.picks[d.id], o = i != null ? d.options[i] : null;
-      return '<li><button type="button" class="rv-dec" data-dgo="' + esc(d.id) + '"><b>' + (n + 1) + ' · ' + esc(strip(d.title)) + '</b><span' + (o ? '' : ' class="na"') + '>' + (o ? '→ ' + esc(strip(o.label)) : 'not answered') + '</span></button></li>';
+      var i = store.picks[d.id], o = i != null ? d.options[i] : null, a = i === 'other' ? 'Other: ' + String(store.other[d.id] || '').replace(/\s+/g, ' ').trim() : o ? strip(o.label) : '';
+      return '<li><button type="button" class="rv-dec" data-dgo="' + esc(d.id) + '"><b>' + (n + 1) + ' · ' + esc(strip(d.title)) + '</b><span' + (a ? '' : ' class="na"') + '>' + (a ? '→ ' + esc(a) : 'not answered') + '</span></button></li>';
     }).join('') + '</ol>';
     h += '<h3 class="rv-sec">What you wrote' + (list.length ? ' · ' + list.length : '') + '</h3>';
-    if (!list.length) h += '<p class="rv-empty">Nothing yet. Select words on the page to comment on them, or type over them to change them. Each part also has a comment button.</p>';
+    if (!list.length) h += '<p class="rv-empty">Nothing yet. Select words on the page to comment on them, or type over them to change them.</p>';
     h += list.map(function (x) {
       return '<div class="rv-e' + (x.sent ? ' sent' : '') + '" data-e="' + esc(x.id) + '"><div class="rv-h"><span class="rv-k ' + x.kind + '">' + x.kind + '</span><span class="rv-k rv-sent">sent</span>' + (x.gone ? '<span class="rv-k gone">text changed</span>' : '') +
-        '<button type="button" class="rv-rm" data-rm>' + (x.kind === 'edit' ? 'revert' : 'remove') + '</button></div><button type="button" class="rv-go" title="Show it on the page">' + esc(x.where) + '</button>' +
+        (x.text != null ? '<button type="button" class="rv-rm rv-ed" data-ed>edit</button>' : '') + '<button type="button" class="rv-rm" data-rm>' + (x.kind === 'edit' ? 'revert' : 'remove') + '</button></div><button type="button" class="rv-go" title="Show it on the page">' + esc(x.where) + '</button>' +
         (x.quote ? '<blockquote>' + esc(x.quote) + '</blockquote>' : '') + (x.ed ? '<p class="rv-diff">' + (redline(x.ed.was, x.ed.now, false, 5) || '—') + '</p>' : '') + (x.kind === 'struck' ? '<p class="rv-diff"><del class="rl">' + esc(x.name) + '</del></p>' : '') +
-        (x.text != null ? '<button type="button" class="rv-t" title="Edit this comment">' + tx(x.text) + '</button>' : '') + '</div>';
+        (x.text != null ? '<div class="rv-t">' + tx(x.text) + '</div>' : '') + '</div>';
     }).join('');
     if (list.some(function (x) { return x.sent; })) h += '<button type="button" class="btn ghost rv-clear" data-clear>Clear sent</button>';
     pane.querySelector('.rv-body').innerHTML = h;
   }
-  // the comment text of an entry edits in place; a block comment stays the same as its box beside the part
+  // the comment text of an entry edits in place
   function editText(row, id) {
-    var b = row.querySelector('.rv-t'), ta = el('<textarea class="rv-ta" aria-label="Your comment"></textarea>');
+    var b = row.querySelector('.rv-t'); if (!b) return; var ta = el('<textarea class="rv-ta" aria-label="Your comment"></textarea>');
     ta.value = valueOf(id) || ''; b.parentNode.replaceChild(ta, b); ta.focus();
     ta.oninput = function () { setText(id, ta.value); row.classList.toggle('sent', sentId(id)); markStates(); updateBar(); };
     ta.onkeydown = function (e) { if (e.key === 'Escape' || (e.key === 'Enter' && (e.metaKey || e.ctrlKey))) { e.preventDefault(); ta.blur(); } };
     ta.onblur = function () {
       var v = valueOf(id); if (!v || !String(v).trim()) { removeEntry(id); refresh(); return; }
-      ta.parentNode.replaceChild(el('<button type="button" class="rv-t" title="Edit this comment">' + tx(v) + '</button>'), ta);
+      ta.parentNode.replaceChild(el('<div class="rv-t">' + tx(v) + '</div>'), ta);
     };
   }
   function pulse(e) { e.classList.remove('pulse'); void e.offsetWidth; e.classList.add('pulse'); setTimeout(function () { e.classList.remove('pulse'); }, 1600); }
@@ -707,7 +717,7 @@
     if (node != null && mapBlock && N[node]) { if (node === mapBlock.root) { if (current) goHome(); } else if (current !== node) openDirect(node); }
     if (part != null) { var nb = byAttr('#detail [data-n]', 'data-n', part)[0]; if (nb && nb.getAttribute('aria-pressed') !== 'true') nb.click(); }
     cands = t === 'q' ? byAttr('.wrap .qm', 'data-q', k).concat(byPath(path)) : path ? byPath(path) : t === 's' ? byAttr('.cl-row', 'data-row', k) : m ? [document.querySelector('#detail .dt-head')] :
-      /^decision\//.test(k) ? [document.getElementById('d-' + k.slice(9))] : byAttr('.cbtn[data-c]', 'data-c', k).map(function (b) { return b.closest('tr, .card, .tcard, .dec') || b; });
+      /^decision\//.test(k) ? [document.getElementById('d-' + k.slice(9))] : byAttr('[data-c]', 'data-c', k);
     cands.filter(Boolean).forEach(function (c) { var s = (c.getClientRects().length ? 0 : c.closest('details:not([open])') ? 2 : 4) + (c.closest('.crumbs, .nav, .step, svg') ? 1 : 0); if (s < bs) { bs = s; best = c; } });
     if (!best) return;
     for (var d = best.parentElement && best.parentElement.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) d.open = true;
@@ -770,7 +780,7 @@
       else if (t.hasAttribute('data-clear')) clearSent();
       else if (!row || e.target.closest('textarea')) return;
       else if (t.hasAttribute('data-rm')) { removeEntry(row.getAttribute('data-e')); refresh(); }
-      else if (t.classList.contains('rv-t')) editText(row, row.getAttribute('data-e'));
+      else if (t.hasAttribute('data-ed')) editText(row, row.getAttribute('data-e'));
       else jumpTo(row.getAttribute('data-e'));
     });
     document.getElementById('rvbtn').onclick = function () { openPane(pane.hidden); };
@@ -821,6 +831,7 @@
       openDecs.forEach(function (d, n) {
         var i = store.picks[d.id];
         if (i == null) { out.push((n + 1) + '. [' + d.id + '] ' + strip(d.title) + ' → _not answered_'); return; }
+        if (i === 'other') { out.push((n + 1) + '. [' + d.id + '] ' + strip(d.title) + ' → **Other:** ' + String(store.other[d.id] || '').replace(/\s+/g, ' ').trim() + '  _(recommended was ' + strip(d.options[0].label) + ')_'); return; }
         var o = d.options[i];
         out.push((n + 1) + '. [' + d.id + '] ' + strip(d.title) + ' → **' + strip(o.label) + '**' + (i === 0 ? '  _(the recommendation)_' : '  _(recommended was ' + strip(d.options[0].label) + ')_'));
       });
@@ -880,7 +891,7 @@
     h += '<div class="sheet" id="sheet"><div class="pane"><h2>Your response</h2><p class="sub">Copy this text and paste it in the chat. Your answers and struck rows are decisions; your comments are feedback.</p><textarea readonly aria-label="Your response, as text to paste in the chat"></textarea><div class="row"><button type="button" class="btn pri" id="copy">Copy response</button><button type="button" class="btn" id="close">Close</button><span class="sub" id="copied"></span></div></div></div>';
     document.body.innerHTML = h;
     renderMap(); bindStory();
-    bindComments(document); bindCalls(document); bindDecisions(document); bindGo(document);
+    bindCalls(document); bindDecisions(document); bindGo(document);
     decorate(document); bindReview(); if (store.pane) openPane(true, true);
     document.getElementById('copy').onclick = function () {
       var ta = document.querySelector('#sheet textarea'); ta.select();
