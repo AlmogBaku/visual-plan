@@ -28,6 +28,7 @@ the lock, as a separate document.
 
 - **Zoomable map of the target design.** One overview diagram; click a box to zoom in (map → zoom → detail), with input, inside, output, and one real example at each level.
 - **Only your decisions, as controls.** Each open decision has its context, one-line options with the recommendation first, and a panel per option (how, gains, costs, effort, reversible). Nothing is preselected.
+- **Comment anywhere.** Select any text and an icon opens a comment on those words. Each block and node also has its own comment control.
 - **Send and Lock.** One button returns every pick, struck row, and comment as a single markdown message. The Lock button appears only when no decision is open and nothing is written.
 - **Plain words, linted.** Prose follows ASD-STE100 Simplified Technical English, and the pack checks it, along with "no code in the plan", retired terms; it also reports the page's size and its change since the last pack, and warns when the page grows while the design does not, so a brief does not bloat across edit rounds.
 - **Built in a subagent.** The page builder writes, packs, and lints the page in its own context and returns only a path and the open decisions, so your main session stays clean.

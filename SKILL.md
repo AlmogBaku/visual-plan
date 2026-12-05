@@ -125,7 +125,8 @@ A runtime without subagents does steps 2 to 5 inline.
    have), and the person's earlier choices. A mechanism you are about to drop: read its code before you call it a leftover.
 2. **Write the story**, the map and its zooms as nodes, then only the extras whose test is true.
 3. **Sweep** for KISS, DRY and YAGNI before each publish: every custom mechanism, cache, probe, side table
-   or classification needs a measured reason or goes. Then grep the page for every retired term.
+   or classification needs a measured reason or goes. Then grep the page for every retired term, and
+   check each diagram from its numbers (`references/nodes.md` › A diagram that reads).
 4. **Pack.** `node <skill dir>/runtime/pack.mjs plan.yaml` runs the lint (no code in the plan, STE words,
    structure, retired terms; and warns on size, growth and exact values) and writes `plan.html`, one self-contained file with the runtime inlined.
 5. **Publish** the packed `plan.html` the way the calling skill or the setup says. The file alone works
@@ -167,4 +168,5 @@ marks on a trace when all code is new · a constraint without its reason · a me
 reading its code · mechanisms drawn beside the flow instead of in it · a tag that is not a badge · a
 section added without asking · an extra written because it can be filled · a second paragraph of narrative ·
 a page that grows with every edit round · a value (port, header, env var, address, config key) where a
-concept belongs · a settled row for a choice that had no alternative.
+concept belongs · a settled row for a choice that had no alternative · a box on a box, or an arrow that
+ends in the air · a kind that only its colour shows.

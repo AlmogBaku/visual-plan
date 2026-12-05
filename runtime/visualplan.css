@@ -223,6 +223,16 @@ svg .nd:hover .zoom, svg .nd:focus-visible .zoom { opacity: 1; }
 .cbtn:hover, .cbtn.has { color: var(--accent); border-color: var(--line); }
 .cbox { margin-top: 10px; } .cbox label { display: block; font: 600 13px var(--body); color: var(--muted); } .cbox textarea { margin-top: 4px; }
 .cbox textarea { width: 100%; min-height: 60px; font: 14px var(--body); padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--fg); resize: vertical; }
+/* a comment on selected text: the icon under the selection, its box, and the list of what the reader wrote */
+#qlist[hidden], .qbtn[hidden], .qpop[hidden] { display: none; }
+.qbtn { position: absolute; z-index: 4; width: 36px; height: 36px; display: grid; place-items: center; padding: 0; border-radius: 99px; border: 1px solid var(--accent); background: var(--surface); color: var(--accent); cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.16); }
+.qbtn:hover, .qbtn:focus-visible { background: var(--accent); color: var(--bg); }
+.qpop { position: absolute; z-index: 4; width: min(340px, calc(100vw - 16px)); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px; box-shadow: 0 6px 24px rgba(0,0,0,.18); }
+.qpop .qq, .qitem blockquote { margin: 0 0 8px; padding-left: 10px; border-left: 3px solid var(--accent); color: var(--muted); font-size: 13.5px; }
+.qpop .qq { max-height: 4.6em; overflow: auto; }
+.qpop textarea { width: 100%; min-height: 70px; font: 14px var(--body); padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--fg); resize: vertical; }
+.qpop .row { display: flex; gap: 8px; margin-top: 8px; }
+.qitem { margin-top: 10px; } .qitem .qw { font: 600 13px var(--body); color: var(--muted); margin: 0 0 6px; } .qitem p { margin: 0; }
 .bar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 10px; align-items: center; justify-content: flex-end; padding: 10px 18px; background: var(--surface); border-top: 1px solid var(--line); z-index: 5; font-size: 14px; color: var(--muted); }
 .bar .acts { display: flex; gap: 10px; margin-left: auto; } .bar .state a { color: var(--accent); } /* the second step of a lock looks like a different bar: amber where the first step is green, and the button asks for the tap */
 .bar { transition: background-color .18s ease-out; } .bar.confirm { background: var(--warn-soft); border-top: 2px solid var(--warn); padding-top: 9px; } .bar.confirm .state { color: var(--fg); } .bar.confirm .state b { font-weight: 700; }
