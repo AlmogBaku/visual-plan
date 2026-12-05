@@ -150,12 +150,34 @@ Views:
 
 A node without `in`/`out` renders as a plain detail (title, one, view, notes, example).
 
+### A diagram that reads
+
+The pack does not see the picture, and the builder does not open it. Check these from the numbers before
+the pack:
+
+- **The question picks the view.** What exists and how it connects: `diagram`. What happens in order:
+  `parts` or `calls`. How a thing changes: `machine`. How items compare: `table`. One picture answers one
+  question; a second question is a zoom.
+- **The boxes follow the story.** Left to right or top to bottom, in the order things happen.
+- **No box touches another.** Keep 30 units or more between two boxes, 60 where an arrow has a label,
+  and keep every box inside the `viewBox`.
+- **An arrow starts on the edge of one box and stops on the edge of another.** Calculate the two ends from
+  each box's `x, y, w, h`. An arrow goes around a box or a label, never across it.
+- **An arrow says what moves on it**, unless its two boxes already say it. The label names the data or
+  the call ("one row", "due rows"), not a verb such as "sends". It sits in free space: not on a box, not
+  on an arrow, not on another label.
+- **Colour is not the only sign.** The reader must know the kind of a box without its colour: say it in
+  the `sub` or a badge ("store", "outside service"). Position, a frame (`grp`) and size show the structure
+  before colour does: a frame for what one owner holds, a larger box for the part the story turns on.
+
 ## The response
 
 The runtime adds a bar with a status line and one action: it sends the answers while decisions are
 open, sends the comments when the reader wrote some, and locks the design when nothing is open and
 nothing is written. A lock asks for a second tap before it goes. The response is one markdown block: every open
-decision with its pick, every comment (each block and node has a comment control), every struck call row:
+decision with its pick, every comment, every struck call row. A reader comments on a part (each block and
+node has a comment control) or on any text they select (an icon shows under the selection); a comment on
+selected text carries the words in quotes:
 
 ```
 # Re: <title>
@@ -166,6 +188,8 @@ decision with its pick, every comment (each block and node has a comment control
 ## Comments
 - **4 · Worker** › send
   > what if the provider is down?
+- **The opening** › "arrive in the morning"
+  > in whose time zone?
 ## Lock
 locked | not locked
 ```

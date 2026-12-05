@@ -7,7 +7,7 @@
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function tag(cls, text) { return '<span class="tag ' + esc(cls) + '">' + esc(text || cls) + '</span>'; }
   function el(html) { var t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; }
-  var store = { picks: {}, comments: {}, struck: {} };
+  var store = { picks: {}, comments: {}, struck: {}, quotes: [] };
   function save() { try { localStorage.setItem('visual-plan:' + P.title, JSON.stringify(store)); } catch (e) {} }
 
   /* ---------- blocks ---------- */
@@ -140,6 +140,7 @@
   var mapBlock = null, N = {}, parentOf = {}, current = null, decBlock = null, openDecs = [];
   function init() {
     try { var saved = localStorage.getItem('visual-plan:' + P.title); if (saved) store = JSON.parse(saved); } catch (e) {}
+    if (!store.quotes) store.quotes = [];
     mapBlock = P.blocks.filter(function (b) { return b.kind === 'map'; })[0];
     N = mapBlock ? mapBlock.nodes : {};
     if (mapBlock) Object.keys(N).forEach(function (id) {
@@ -344,8 +345,58 @@
       for (var r = 1; r < rows.length; r++) rows[r].querySelectorAll('td').forEach(function (td, k) { var l = heads[k] ? heads[k].textContent.trim() : ''; if (l) td.setAttribute('data-l', l); });
     });
   }
+  /* ---------- a comment on selected text ---------- */
+  // The reader selects any text on the page; an icon shows under the selection and opens a box for the comment.
+  // The comment keeps the selected words and the part of the page they are in (the label of the nearest comment control).
+  function whereOf(node) {
+    for (var e = node && node.nodeType === 1 ? node : node && node.parentElement; e && e !== document.body; e = e.parentElement) {
+      var b = e.classList.contains('detail') ? e.querySelector('.dt-actions .cbtn') : e.tagName === 'TR' ? e.querySelector('.ccol .cbtn') : e.querySelector(':scope > .cbtn');
+      if (b) return b.getAttribute('data-label');
+      if (e.classList.contains('block')) { var h2 = e.querySelector('h2'); if (h2) return h2.textContent.replace(/\s+/g, ' ').trim(); }
+    }
+    return 'The opening';
+  }
+  function pickSelection() {
+    var s = window.getSelection(); if (!s || s.isCollapsed || !s.rangeCount) return null;
+    var r = s.getRangeAt(0), a = r.commonAncestorContainer, ae = a.nodeType === 1 ? a : a.parentElement;
+    if (!ae || !ae.closest('.wrap') || ae.closest('textarea, .cbox, #qlist')) return null;
+    var quote = s.toString().replace(/\s+/g, ' ').trim(); if (!quote) return null;
+    if (quote.length > 240) quote = quote.slice(0, 240) + '…';
+    var rects = r.getClientRects();
+    return { quote: quote, where: whereOf(r.startContainer), rect: rects.length ? rects[rects.length - 1] : r.getBoundingClientRect() };
+  }
+  function renderQuotes() {
+    var box = document.getElementById('qlist'); box.hidden = !store.quotes.length;
+    box.innerHTML = '<h2 class="sec">Your comments on selected text</h2>' + store.quotes.map(function (q, i) {
+      return '<div class="card qitem"><button type="button" class="cbtn" data-qdel="' + i + '">remove</button><p class="qw">' + esc(q.where) + '</p><blockquote>' + esc(q.quote) + '</blockquote><p>' + esc(q.text).replace(/\n/g, '<br>') + '</p></div>';
+    }).join('');
+    box.querySelectorAll('[data-qdel]').forEach(function (b) { b.onclick = function () { store.quotes.splice(+b.getAttribute('data-qdel'), 1); save(); renderQuotes(); updateBar(); }; });
+  }
+  function bindQuotes() {
+    var btn = document.getElementById('qbtn'), pop = document.getElementById('qpop'), ta = pop.querySelector('textarea'), cur = null, down = false, timer;
+    function place(elm, rect) {
+      elm.hidden = false;
+      var w = elm.offsetWidth, x = Math.min(Math.max(8, rect.right - w / 2), document.documentElement.clientWidth - w - 8);
+      elm.style.left = (x + window.scrollX) + 'px'; elm.style.top = (rect.bottom + window.scrollY + 6) + 'px';
+    }
+    function check() { if (!pop.hidden) return; cur = pickSelection(); if (cur) place(btn, cur.rect); else btn.hidden = true; }
+    function close() { pop.hidden = true; }
+    function add() {
+      var t = ta.value.trim(); if (!t) { ta.focus(); return; }
+      store.quotes.push({ quote: cur.quote, where: cur.where, text: t }); save(); close(); renderQuotes(); updateBar();
+    }
+    // while the pointer is down the selection still changes; the icon waits for the end of the drag
+    document.addEventListener('pointerdown', function () { down = true; });
+    ['pointerup', 'pointercancel'].forEach(function (ev) { document.addEventListener(ev, function () { down = false; setTimeout(check, 0); }); });
+    document.addEventListener('selectionchange', function () { clearTimeout(timer); timer = setTimeout(function () { if (!down) check(); }, 200); });
+    btn.onmousedown = function (e) { e.preventDefault(); };   // a press on the icon must not clear the selection
+    btn.onclick = function () { if (!cur) return; btn.hidden = true; pop.querySelector('.qq').textContent = cur.quote; ta.value = ''; place(pop, cur.rect); ta.focus(); };
+    pop.querySelector('[data-q="add"]').onclick = add;
+    pop.querySelector('[data-q="cancel"]').onclick = close;
+    ta.onkeydown = function (e) { if (e.key === 'Escape') close(); else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) add(); };
+  }
   /* ---------- respond ---------- */
-  function countComments() { return Object.keys(store.comments).filter(function (k) { return store.comments[k]; }).length; }
+  function countComments() { return Object.keys(store.comments).filter(function (k) { return store.comments[k]; }).length + store.quotes.length; }
   // The bar answers one question: what does the person do next? It shows where they are, and the one
   // action that fits. `sends` is true when the page can send the response itself; else the action copies it.
   var barState = { sends: false, confirming: false };
@@ -400,9 +451,10 @@
       out.push('');
     }
     var cs = Object.keys(store.comments).filter(function (k) { return store.comments[k]; });
-    if (cs.length) {
+    if (cs.length || store.quotes.length) {
       out.push('## Comments');
       cs.forEach(function (k) { var b = document.querySelector('[data-c="' + k.replace(/"/g, '\\"') + '"]'); out.push('- **' + (b ? b.getAttribute('data-label') : k) + '**'); store.comments[k].split('\n').forEach(function (l) { out.push('  > ' + l); }); });
+      store.quotes.forEach(function (q) { out.push('- **' + q.where + '** › "' + q.quote + '"'); q.text.split('\n').forEach(function (l) { out.push('  > ' + l); }); });
       out.push('');
     }
     var left = openDecs.filter(function (d) { return store.picks[d.id] == null; }).length;
@@ -429,12 +481,15 @@
     if (P.examples && P.examples.length) h += '<div class="exstrip" role="note"><b>Examples on this page.</b> ' + nl(P.examplesNote) + P.examples.map(function (e) { return '<span class="exb"><b>' + esc(e.name) + '</b>' + nl(e.text) + '</span>'; }).join('') + '</div>';
     if (P.blocks.length > 4) h += '<nav class="toc" aria-label="Sections">' + P.blocks.map(function (b, i) { var id = b.id || b.kind + (b.kind === 'section' ? i : ''); var label = b.title && b.kind === 'section' ? b.title : (TOC_TITLES[b.kind] || b.title || b.kind); if (b.kind === 'decisions' && openDecs.length) label += ' · ' + openDecs.length + ' open'; return '<a href="#' + esc(id) + '">' + esc(label) + '</a>'; }).join('') + '</nav>';
     h += P.blocks.map(renderBlock).join('');
-    h += '</div>';
+    h += '<section class="block" id="qlist" hidden></section></div>';
+    h += '<button type="button" class="qbtn" id="qbtn" hidden aria-label="Comment on the selected text" title="Comment on the selected text"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M3 4h14v9H9l-4 3v-3H3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button>';
+    h += '<div class="qpop" id="qpop" hidden><blockquote class="qq"></blockquote><textarea aria-label="Your comment on the selected text" placeholder="What should change, or what is unclear"></textarea><div class="row"><button type="button" class="btn pri" data-q="add">Add comment</button><button type="button" class="btn" data-q="cancel">Cancel</button></div></div>';
     h += '<div class="bar" id="bar"><span class="state"></span><span class="sent" id="sent" role="status"></span><span class="acts"></span></div>';
     h += '<div class="sheet" id="sheet"><div class="pane"><h2>Your response</h2><p class="sub">Copy this text and paste it in the chat. Your answers and struck rows are decisions; your comments are feedback.</p><textarea readonly aria-label="Your response, as text to paste in the chat"></textarea><div class="row"><button type="button" class="btn pri" id="copy">Copy response</button><button type="button" class="btn" id="close">Close</button><span class="sub" id="copied"></span></div></div></div>';
     document.body.innerHTML = h;
     renderMap(); bindStory();
     bindComments(document); bindCalls(document); bindDecisions(document); bindGo(document);
+    renderQuotes(); bindQuotes();
     document.getElementById('copy').onclick = function () {
       var ta = document.querySelector('#sheet textarea'); ta.select();
       var done = function () { document.getElementById('copied').textContent = 'copied'; };
