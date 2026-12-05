@@ -217,7 +217,7 @@ part this way:
 - **Edit.** The path names the field in `plan.yaml`: `blocks[i]` is the i-th block, `nodes.<id>` a map
   node, and a key with a dash or a space is written `nodes["send-loop"]`. The `+` text is the person's own
   wording for the field. It is not a patch for the file: the page builder replaces the field's value with
-  it, restores the markup the field had (the page sends plain text), and packs again. A lint warning on
+  it, restores the markup and the line breaks the field had (the page sends plain text on one line), and packs again. A lint warning on
   an edited field goes in the hand-over; the builder does not rewrite the person's words.
 - **Other.** An answer the plan did not list. The agent writes it as the decision's outcome (a settled row
   with its reason), or asks in chat when it is not clear enough to settle.
