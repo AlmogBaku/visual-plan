@@ -389,6 +389,25 @@
   function elOf(n) { return n && (n.nodeType === 1 ? n : n.parentElement); }
   function wide() { return window.matchMedia('(min-width: 1100px)').matches; }
   function calm() { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
+  function coarse() { return window.matchMedia('(max-width: 640px), (pointer: coarse)').matches; }   // a finger: as the CSS
+  // the part of the window the reader sees: the visual viewport (above an on-screen keyboard), and above the bar
+  function seen() {
+    var vv = window.visualViewport, top = vv ? vv.offsetTop : 0, bot = vv ? vv.offsetTop + vv.height : window.innerHeight, b = document.getElementById('bar'), r = b ? b.getBoundingClientRect() : null;
+    if (r && r.height && r.top > top && r.top < bot) bot = r.top;
+    return { top: top, bot: bot };
+  }
+  // A field the reader types in stays in sight: the caret of a field taller than the room, else the whole field (or the
+  // box around it). The page scrolls, or the pane when the field is in it.
+  function keepInView(e) {
+    if (!e || !e.isConnected) return;
+    var v = seen(), pad = 12, r = e.getBoundingClientRect(), s = window.getSelection(), rs, dy = 0, sc;
+    if (r.height > v.bot - v.top - 2 * pad && s && s.rangeCount && e.contains(s.focusNode)) { rs = s.getRangeAt(0).getClientRects(); if (rs.length) r = rs[rs.length - 1]; }
+    if (r.bottom > v.bot - pad) dy = r.bottom - v.bot + pad;
+    if (r.top - dy < v.top + pad) dy = r.top - v.top - pad;
+    if (Math.abs(dy) < 1) return;
+    sc = e.closest('.rv-body');
+    if (sc) sc.scrollTop += dy; else window.scrollBy(0, dy);
+  }
   function byAttr(sel, attr, v) { return [].filter.call(document.querySelectorAll(sel), function (e) { return e.getAttribute(attr) === v; }); }
   function byPath(p) { return byAttr('.wrap [data-p]', 'data-p', p); }
   function quoteById(id) { return store.quotes.filter(function (q) { return q.id === id; })[0]; }
@@ -504,7 +523,7 @@
     var quote = m.text.slice(i, j), path = field ? field.getAttribute('data-p') : '';
     if (!path && quote.length > 240) quote = quote.slice(0, 240) + '…';
     var rects = nr.getClientRects();
-    return { quote: quote, where: whereOf(nr.startContainer), path: path, occ: path ? occOf(m.text, quote, i) : 0, field: field, editable: editable(field), model: m, i: i, j: j, rect: rects.length ? rects[rects.length - 1] : nr.getBoundingClientRect() };
+    return { quote: quote, where: whereOf(nr.startContainer), path: path, occ: path ? occOf(m.text, quote, i) : 0, field: field, editable: editable(field), model: m, i: i, j: j, rect: rects.length ? rects[rects.length - 1] : nr.getBoundingClientRect(), sx: window.scrollX, sy: window.scrollY };
   }
 
   /* marks: the pristine HTML of each field, an edit's redline, a comment's highlight */
@@ -585,7 +604,8 @@
     var e = c.field, tn;
     if (!pristine.has(e)) capture(e);
     document.getElementById('qbar').hidden = true;
-    editing = { el: e, path: e.getAttribute('data-p') };
+    editing = { el: e, path: e.getAttribute('data-p'), fs: e.style.fontSize };
+    if (coarse() && parseFloat(getComputedStyle(e).fontSize) < 16) e.style.fontSize = '16px';   // a phone zooms into a field under 16px
     e.textContent = c.model.text; e.classList.add('editing');
     e.setAttribute('contenteditable', 'plaintext-only'); if (e.contentEditable !== 'plaintext-only') e.setAttribute('contenteditable', 'true');
     e.setAttribute('spellcheck', 'false');
@@ -607,6 +627,7 @@
       save();
     }
     e.removeAttribute('contenteditable'); e.removeAttribute('spellcheck'); e.classList.remove('editing');
+    e.style.fontSize = ed.fs; if (e.getAttribute('style') === '') e.removeAttribute('style');
     if (sel && sel.anchorNode && e.contains(sel.anchorNode)) sel.removeAllRanges();
     paintPath(p); if (byPath(p).indexOf(e) < 0) paint(e);
     if (commit && fresh && store.edits[p]) autoOpen();
@@ -683,22 +704,23 @@
     }).join('') + '</ol>';
     // what the agent changed: read only, not part of the response
     var cp = changed() ? changeParts() : null;
+    // a section is its title, its count and its one action; the agent's changes are a list, the reader's entries are cards
     if (cp && (cp.list.length || cp.gone.length)) {
-      h += '<h3 class="rv-sec">What the agent changed' + (cp.list.length ? ' · ' + cp.list.length : '') + '</h3>' + cp.list.map(function (x) {
-        return '<div class="rv-e rv-chg" data-e="' + esc(x.id) + '"><div class="rv-h"><span class="rv-k ' + (x.k === 'new' ? 'chg-new">new' : 'chg">changed') + '</span></div><button type="button" class="rv-go" title="Show it on the page">' + esc(x.where) + '</button>' + changeBody(x) + '</div>';
+      h += '<div class="rv-sh"><h3 class="rv-sec">What the agent changed' + (cp.list.length ? ' · ' + cp.list.length : '') + '</h3><button type="button" class="btn ghost rv-seen" data-seen>Mark as seen</button></div><div class="rv-chgs">' + cp.list.map(function (x) {
+        return '<div class="rv-e rv-chg" data-e="' + esc(x.id) + '"><div class="rv-h"><span class="tag rv-k ' + (x.k === 'new' ? 'chg-new">added' : 'chg">changed') + '</span><button type="button" class="rv-go" title="Show it on the page">' + esc(x.where) + '</button></div>' + changeBody(x) + '</div>';
       }).join('') + cp.gone.map(function (g) {
-        return '<div class="rv-e rv-gone"><div class="rv-h"><span class="rv-k rmd">removed</span></div><span class="rv-go">' + esc(g.where) + '</span><p class="rv-diff"><del class="rl">' + esc(g.text) + '</del></p></div>';
-      }).join('') + '<button type="button" class="btn ghost rv-seen" data-seen>Mark as seen</button>';
+        return '<div class="rv-e rv-gone"><div class="rv-h"><span class="tag rv-k rmd">removed</span><span class="rv-go">' + esc(g.where) + '</span></div><p class="rv-diff"><del class="rl">' + esc(g.text) + '</del></p></div>';
+      }).join('') + '</div>';
     }
-    h += '<h3 class="rv-sec">What you wrote' + (list.length ? ' · ' + list.length : '') + '</h3>';
-    if (!list.length) h += '<p class="rv-empty">Nothing yet. Select words on the page to comment on them, or type over them to change them.</p>';
+    h += '<div class="rv-sh"><h3 class="rv-sec">What you wrote' + (list.length ? ' · ' + list.length : '') + '</h3>' + (list.some(function (x) { return x.sent; }) ? '<button type="button" class="btn ghost rv-clear" data-clear>Clear sent</button>' : '') + '</div>';
+    if (!list.length) h += '<p class="rv-empty">Nothing yet. Select words on the page, then choose Comment or Edit.</p>';
     h += list.map(function (x) {
-      return '<div class="rv-e' + (x.sent ? ' sent' : '') + '" data-e="' + esc(x.id) + '"><div class="rv-h"><span class="rv-k ' + x.kind + '">' + x.kind + '</span><span class="rv-k rv-sent">sent</span>' + (x.gone ? '<span class="rv-k gone">text changed</span>' : '') +
-        (x.text != null ? '<button type="button" class="rv-rm rv-ed" data-ed>edit</button>' : '') + '<button type="button" class="rv-rm" data-rm>' + (x.kind === 'edit' ? 'revert' : 'remove') + '</button></div><button type="button" class="rv-go" title="Show it on the page">' + esc(x.where) + '</button>' +
-        (x.quote ? '<blockquote>' + esc(x.quote) + '</blockquote>' : '') + (x.ed ? '<p class="rv-diff">' + (redline(x.ed.was, x.ed.now, false, 5) || '—') + '</p>' : '') + (x.kind === 'struck' ? '<p class="rv-diff"><del class="rl">' + esc(x.name) + '</del></p>' : '') +
+      var what = x.kind === 'struck' ? 'struck row' : x.kind;
+      return '<div class="rv-e' + (x.sent ? ' sent' : '') + '" data-e="' + esc(x.id) + '"><div class="rv-h"><span class="tag rv-k ' + x.kind + '">' + x.kind + '</span><span class="tag rv-k rv-sent">sent</span>' + (x.gone ? '<span class="tag rv-k gone">text changed</span>' : '') +
+        '<span class="rv-acts">' + (x.text != null ? '<button type="button" class="rv-rm rv-ed" data-ed aria-label="Edit this ' + what + '">Edit</button>' : '') + '<button type="button" class="rv-rm" data-rm aria-label="' + (x.kind === 'edit' ? 'Revert this edit' : 'Remove this ' + what) + '">' + (x.kind === 'edit' ? 'Revert' : 'Remove') + '</button></span></div><button type="button" class="rv-go" title="Show it on the page">' + esc(x.where) + '</button>' +
+        (x.quote ? '<blockquote><span class="rv-q">' + esc(x.quote) + '</span></blockquote>' : '') + (x.ed ? '<p class="rv-diff">' + (redline(x.ed.was, x.ed.now, false, 5) || '—') + '</p>' : '') + (x.kind === 'struck' ? '<p class="rv-diff"><del class="rl">' + esc(x.name) + '</del></p>' : '') +
         (x.text != null ? '<div class="rv-t">' + tx(x.text) + '</div>' : '') + '</div>';
     }).join('');
-    if (list.some(function (x) { return x.sent; })) h += '<button type="button" class="btn ghost rv-clear" data-clear>Clear sent</button>';
     pane.querySelector('.rv-body').innerHTML = h;
   }
   // the comment text of an entry edits in place
@@ -829,7 +851,7 @@
     var r = e.querySelector('rect'), bb, c = document.createElementNS(SVGNS, 'circle'), tt = document.createElementNS(SVGNS, 'title');
     try { bb = r ? { x: +r.getAttribute('x'), y: +r.getAttribute('y') } : e.getBBox(); } catch (er) { return; }
     c.setAttribute('class', 'chg-dot' + (k === 'new' ? ' chg-new' : '')); c.setAttribute('cx', bb.x + 4); c.setAttribute('cy', bb.y + 4); c.setAttribute('r', 7);
-    tt.textContent = (k === 'new' ? 'New' : 'Changed') + ' since your last response'; c.appendChild(tt); e.appendChild(c);
+    tt.textContent = (k === 'new' ? 'Added' : 'Changed') + ' since your last response'; c.appendChild(tt); e.appendChild(c);
   }
   // after each render, like the other marks: each changed field gets its class, a box or a part that holds a change gets
   // a dot, a fold that holds one gets a tag; the bars in the margin follow
@@ -860,7 +882,7 @@
   function layChanges() {
     var rail = document.getElementById('chgrail'); if (!rail) return;
     if (!changed()) { rail.innerHTML = ''; return; }
-    var cp = changeParts(), bars = [], out = [], sx = window.scrollX, sy = window.scrollY, tall = window.matchMedia('(max-width: 640px), (pointer: coarse)').matches ? 44 : 24;
+    var cp = changeParts(), bars = [], out = [], sx = window.scrollX, sy = window.scrollY, tall = coarse() ? 44 : 24;
     document.querySelectorAll('.wrap .chg').forEach(function (e) {
       if (e.closest('svg, .crumbs, .nav, .toc, .go, .node, .mstate, .seg')) return;   // a box or a part shows a dot; a crumb or a link repeats a title
       var p = e.getAttribute('data-p') || e.getAttribute('data-hp'), part = cp.of[p], t = e, od, rs, row, rr, cs, text, bx, sc, sr;
@@ -884,9 +906,10 @@
       var l = out.filter(function (o) { return o.part === b.part && o.k === b.k && (o.x === b.x || b.k === 'new') && b.top - o.bot < 8 && o.top - b.bot < 8; })[0];
       if (l) { l.top = Math.min(l.top, b.top); l.bot = Math.max(l.bot, b.bot); } else out.push(b);
     });
+    // the button is 24px wide at least, also at the edge of the screen, where it reaches a few pixels over the text
     rail.innerHTML = out.map(function (b) {
-      var h = b.bot - b.top, bh = Math.max(h, tall), top = (b.top + b.bot) / 2 - bh / 2, left = Math.max(0, b.x - 17), what = b.k === 'new' ? 'New' : 'Changed';
-      return '<button type="button" class="chg-bar' + (b.k === 'new' ? ' chg-new' : '') + '" data-h="' + esc(b.part.id) + '" title="' + what + ' since your last response" aria-label="' + esc(what + ': ' + b.part.where + '. Show it in the review') + '" style="left:' + left + 'px;top:' + top.toFixed(1) + 'px;width:' + (b.x + 7 - left) + 'px;height:' + bh.toFixed(1) + 'px;--bx:' + (b.x - left) + 'px;--by:' + (b.top - top).toFixed(1) + 'px;--bh:' + h.toFixed(1) + 'px"></button>';
+      var h = b.bot - b.top, bh = Math.max(h, tall), top = (b.top + b.bot) / 2 - bh / 2, left = Math.max(0, b.x - 17), what = b.k === 'new' ? 'Added' : 'Changed';
+      return '<button type="button" class="chg-bar' + (b.k === 'new' ? ' chg-new' : '') + '" data-h="' + esc(b.part.id) + '" title="' + what + ' since your last response" aria-label="' + esc(what + ': ' + b.part.where + '. Show it in the review') + '" style="left:' + left + 'px;top:' + top.toFixed(1) + 'px;width:' + Math.max(b.x + 7 - left, 24) + 'px;height:' + bh.toFixed(1) + 'px;--bx:' + (b.x - left) + 'px;--by:' + (b.top - top).toFixed(1) + 'px;--bh:' + h.toFixed(1) + 'px"></button>';
     }).join('');
   }
   // the bar's "N changes": each press goes to the next changed part, in page order, and wraps
@@ -904,16 +927,27 @@
   }
 
   function bindReview() {
-    var tb = document.getElementById('qbar'), tbEdit = tb.querySelector('[data-t="edit"]'), pop = document.getElementById('qpop'), ta = pop.querySelector('textarea'), pane = document.getElementById('review'), cur = null, down = false, timer;
-    // under the selection, inside the viewport and left of an open pane; above the selection when the bar is in the way
-    function place(elm, rect) {
+    var tb = document.getElementById('qbar'), tbEdit = tb.querySelector('[data-t="edit"]'), pop = document.getElementById('qpop'), ta = pop.querySelector('textarea'), pane = document.getElementById('review'), cur = null, down = false, timer, back = null;
+    // Under the selection, in the part of the window the reader sees and left of an open pane. A touch screen shows its own
+    // menu above a selection: there the page scrolls to make room below it. With a mouse it goes above when the bar is in the way.
+    function place(elm, c) {
       elm.hidden = false;
-      var w = elm.offsetWidth, h = elm.offsetHeight, right = !pane.hidden && wide() ? pane.getBoundingClientRect().left : document.documentElement.clientWidth;
-      var x = Math.max(8, Math.min((rect.left + rect.right) / 2 - w / 2, right - w - 8)), y = rect.bottom + 8, floor = window.innerHeight - document.getElementById('bar').offsetHeight - 8;
-      if (y + h > floor && rect.top - 8 - h > 8) y = rect.top - 8 - h;
+      var w = elm.offsetWidth, h = elm.offsetHeight, v = seen(), vv = window.visualViewport, dx = c.sx - window.scrollX, dy = c.sy - window.scrollY, s;
+      var top = c.rect.top + dy, y = c.rect.bottom + dy + 8, left = vv ? vv.offsetLeft : 0, right = Math.min(!pane.hidden && wide() ? pane.getBoundingClientRect().left : document.documentElement.clientWidth, vv ? vv.offsetLeft + vv.width : Infinity);
+      var x = Math.max(left + 8, Math.min((c.rect.left + c.rect.right) / 2 + dx - w / 2, right - w - 8)), need = y + h - (v.bot - 8);
+      if (need > 0 && coarse()) { s = window.scrollY; window.scrollBy(0, Math.ceil(Math.max(0, Math.min(need, top - v.top - 8)))); s = window.scrollY - s; top -= s; y -= s; need -= s; }
+      if (need > 1 && top - 8 - h > v.top + 8) y = top - 8 - h;
       elm.style.left = (x + window.scrollX) + 'px'; elm.style.top = (y + window.scrollY) + 'px';
     }
-    function check() { if (!pop.hidden || editing) return; cur = pickSelection(); if (cur) { tbEdit.hidden = !cur.editable; place(tb, cur.rect); } else tb.hidden = true; }
+    function check() { if (!pop.hidden || editing) return; cur = pickSelection(); if (cur) { tbEdit.hidden = !cur.editable; place(tb, cur); } else tb.hidden = true; }
+    // the toolbar is the next stop of Tab once it shows; Shift+Tab or Escape goes back, and the selection stays
+    function tbButtons() { return [].filter.call(tb.querySelectorAll('button'), function (b) { return !b.hidden; }); }
+    function leaveTb(hide) { var b = back; back = null; if (b && b !== document.body && b.focus && document.contains(b)) b.focus({ preventScroll: true }); else if (tb.contains(document.activeElement)) document.activeElement.blur(); if (hide) tb.hidden = true; }
+    tb.addEventListener('keydown', function (e) {
+      var bs = tbButtons(), i = bs.indexOf(document.activeElement);
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); bs[(i + (e.key === 'ArrowRight' ? 1 : bs.length - 1)) % bs.length].focus(); }
+      else if (e.key === 'Escape' || (e.key === 'Tab' && e.shiftKey && i === 0)) { e.preventDefault(); e.stopPropagation(); leaveTb(e.key === 'Escape'); }
+    });
     function close() { pop.hidden = true; }
     function add() {
       var t = ta.value.trim(); if (!t) { ta.focus(); return; }
@@ -928,7 +962,7 @@
     ['pointerup', 'pointercancel'].forEach(function (ev) { document.addEventListener(ev, function () { down = false; setTimeout(check, 0); }); });
     document.addEventListener('selectionchange', function () { clearTimeout(timer); timer = setTimeout(function () { if (!down) check(); }, 200); });
     tb.onmousedown = function (e) { e.preventDefault(); };   // a press on the toolbar must not clear the selection
-    tb.querySelector('[data-t="comment"]').onclick = function () { if (!cur) return; tb.hidden = true; pop.querySelector('.qq').textContent = cur.quote; ta.value = ''; place(pop, cur.rect); ta.focus(); };
+    tb.querySelector('[data-t="comment"]').onclick = function () { if (!cur) return; back = null; tb.hidden = true; pop.querySelector('.qq span').textContent = cur.quote; ta.value = ''; place(pop, cur); ta.focus(); };
     tbEdit.onclick = function () { var c = pickSelection() || cur; if (c && c.editable) startEdit(c); };
     pop.querySelector('[data-q="add"]').onclick = add;
     pop.querySelector('[data-q="cancel"]').onclick = close;
@@ -937,7 +971,10 @@
     document.addEventListener('keydown', function (e) {
       if (editing) { if (e.key === 'Enter') { e.preventDefault(); finishEdit(true); } else if (e.key === 'Escape') { e.preventDefault(); finishEdit(false); } return; }
       if (e.key === 'Escape' && !pop.hidden) { close(); return; }
-      var k = e.key, a = document.activeElement;
+      var k = e.key, a = document.activeElement, bs;
+      if (k === 'Tab' && !e.shiftKey && !tb.hidden && !tb.contains(a) && !(a && a.closest && a.closest('textarea, input, select, [contenteditable]')) && (bs = tbButtons()).length) { e.preventDefault(); back = a; bs[0].focus({ preventScroll: true }); return; }
+      if (k === 'Escape' && !tb.hidden) { tb.hidden = true; return; }
+      if (k === 'Escape' && !pane.hidden && pane.contains(a) && !e.defaultPrevented) { openPane(false); document.getElementById('rvbtn').focus(); return; }
       if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || !pop.hidden || !k || !(k.length === 1 || k === 'Backspace' || k === 'Delete')) return;
       if (a && a.closest && (a.closest('textarea, input, select, [contenteditable]') || (k === ' ' && a.closest('button, a, summary')))) return;
       var c = pickSelection(); if (!c || !c.editable) return;
@@ -960,6 +997,22 @@
       else jumpTo(row.getAttribute('data-e'));
     });
     document.getElementById('rvbtn').onclick = function () { openPane(pane.hidden); };
+    // the field the reader types in stays in sight when it gets the focus, while it grows, and when an on-screen keyboard opens
+    function typed() {
+      var a = document.activeElement; if (!a || !a.closest) return null;
+      return a.classList.contains('editing') ? a : a.tagName !== 'TEXTAREA' ? null : a.closest('#qpop') || (a.closest('.oth') ? a.closest('.optd') : a.classList.contains('rv-ta') ? a : null);
+    }
+    // while the reader types, the pane ends above the on-screen keyboard (--kb) and starts where the visible part starts (--vvt)
+    var fitted = '';
+    function fitKeyboard() {
+      var vv = window.visualViewport, a = document.activeElement, kb = 0, top = 0, ds = document.documentElement.style, now;
+      if (vv && a && a.closest && a.closest('textarea, input, [contenteditable]') && Math.abs((vv.scale || 1) - 1) < 0.01) { kb = Math.max(0, window.innerHeight - vv.offsetTop - vv.height); top = vv.offsetTop; }
+      now = Math.round(kb) + 'px ' + Math.round(top) + 'px'; if (now === fitted) return; fitted = now;
+      ds.setProperty('--kb', Math.round(kb) + 'px'); ds.setProperty('--vvt', Math.round(top) + 'px');
+    }
+    var kt = 0; function keep() { fitKeyboard(); clearTimeout(kt); kt = setTimeout(function () { keepInView(typed()); }, 60); }
+    document.addEventListener('focusin', keep); document.addEventListener('focusout', function () { setTimeout(fitKeyboard, 0); }); document.addEventListener('input', keep);
+    if (window.visualViewport) { window.visualViewport.addEventListener('resize', keep); window.visualViewport.addEventListener('scroll', fitKeyboard); }
   }
   /* ---------- respond ---------- */
   // The bar answers one question: what does the person do next? It shows where they are, and the one
@@ -996,10 +1049,11 @@
       acts = [['send', verb + ' comments', 'off']];
     }
     // what the agent changed comes first: on a phone it is the way to find the changes
-    var cp = changed() && !barState.confirming ? changeParts() : null, cn = cp ? cp.list.length : 0, refocus = document.activeElement && document.activeElement.getAttribute('data-act') === 'chg';
-    if (cp && (cn || cp.gone.length)) st = '<button type="button" class="chgbtn" data-act="chg" title="' + (cn ? 'Go to the next change' : 'Show what the agent removed') + '">' + (cn ? (chgAt >= 0 && chgAt < cn ? (chgAt + 1) + ' of ' : '') + plural(cn, 'change') : cp.gone.length + ' removed') + '</button> · ' + st;
+    // (its own span: a phone puts it on the row of the buttons)
+    var cp = changed() && !barState.confirming ? changeParts() : null, cn = cp ? cp.list.length : 0, refocus = document.activeElement && document.activeElement.getAttribute('data-act') === 'chg', chg = '';
+    if (cp && (cn || cp.gone.length)) chg = '<span class="chgs"><button type="button" class="chgbtn" data-act="chg" title="' + (cn ? 'Go to the next change' : 'Show what the agent removed') + '">' + (cn ? (chgAt >= 0 && chgAt < cn ? (chgAt + 1) + ' of ' : '') + plural(cn, 'change') : cp.gone.length + ' removed') + '</button><span class="cdot"> · </span></span>';
     bar.classList.toggle('confirm', barState.confirming);
-    bar.querySelector('.state').innerHTML = st;
+    bar.querySelector('.state').innerHTML = chg + '<span class="st">' + st + '</span>';
     if (refocus && bar.querySelector('[data-act="chg"]')) bar.querySelector('[data-act="chg"]').focus({ preventScroll: true });
     bar.querySelector('.acts').innerHTML = acts.map(function (x) { return '<button type="button" class="btn ' + (x[2] === 'off' ? '' : x[2]) + '" data-act="' + x[0] + '"' + (x[2] === 'off' ? ' disabled' : '') + '>' + x[1] + '</button>'; }).join('');
   }
@@ -1053,6 +1107,8 @@
     // A host that wraps the page in its own document (the claude.ai Artifact tool) leaves the page's <style>,
     // <title> and <meta> in its <body>; move them to <head> before the body is replaced, or the page loses its CSS.
     document.body.querySelectorAll('style, title, meta').forEach(function (el) { document.head.appendChild(el); });
+    // the page covers the whole screen of a phone, so the bar can keep clear of the home indicator (env(safe-area-inset-*) in the CSS)
+    var vm = document.querySelector('meta[name="viewport"]'); if (vm && !/viewport-fit/.test(vm.content)) vm.content += ', viewport-fit=cover';
     P = window.PLAN;
     if (!P) { document.body.innerHTML = '<p style="padding:24px">No plan data: window.PLAN is missing.</p>'; return; }
     init();
@@ -1065,9 +1121,9 @@
     h += '</div><div class="chgrail" id="chgrail"></div>';
     h += '<div class="qbar" id="qbar" role="toolbar" aria-label="The selected text" hidden><button type="button" data-t="comment" title="Comment on the selected words"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M3 4h14v9H9l-4 3v-3H3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>Comment</button>' +
          '<button type="button" data-t="edit" title="Change the selected words (or just type over them)"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M4 16l1-4 8.5-8.5 3 3L8 15zM12 5l3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>Edit</button></div>';
-    h += '<div class="qpop" id="qpop" hidden><blockquote class="qq"></blockquote><textarea aria-label="Your comment on the selected text" placeholder="What should change, or what is unclear"></textarea><div class="row"><button type="button" class="btn pri" data-q="add">Add comment</button><button type="button" class="btn" data-q="cancel">Cancel</button></div></div>';
+    h += '<div class="qpop" id="qpop" hidden><blockquote class="qq"><span></span></blockquote><textarea aria-label="Your comment on the selected text" placeholder="What should change, or what is unclear"></textarea><div class="row"><button type="button" class="btn pri" data-q="add">Add comment</button><button type="button" class="btn" data-q="cancel">Cancel</button></div></div>';
     h += '<div class="bar" id="bar"><span class="state"></span><span class="sent" id="sent" role="status"></span><button type="button" class="btn rvbtn" id="rvbtn" aria-controls="review" aria-expanded="false">Review</button><span class="acts"></span></div>';
-    h += '<aside class="review" id="review" aria-label="Your review" hidden><div class="rv-head"><h2>Your review</h2><button type="button" class="rv-close" aria-label="Close your review">×</button></div><div class="rv-body"></div></aside>';
+    h += '<aside class="review" id="review" aria-label="Your review" hidden><div class="rv-head"><h2>Your review</h2><button type="button" class="rv-close" aria-label="Close your review"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div><div class="rv-body"></div></aside>';
     h += '<div class="sheet" id="sheet"><div class="pane"><h2>Your response</h2><p class="sub">Copy this text and paste it in the chat. Your answers and struck rows are decisions; your comments are feedback.</p><textarea readonly aria-label="Your response, as text to paste in the chat"></textarea><div class="row"><button type="button" class="btn pri" id="copy">Copy response</button><button type="button" class="btn" id="close">Close</button><span class="sub" id="copied"></span></div></div></div>';
     document.body.innerHTML = h;
     renderMap(); bindStory();
