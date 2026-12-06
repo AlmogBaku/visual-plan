@@ -14,7 +14,7 @@
 
 [Features](#features) • [Installation](#installation) • [Usage](#usage) • [How it works](#how-it-works) • [Example](#example)
 
-![A visual plan: the map and a zoom into one box, a working mockup, three decisions answered with a comment, the answers sent to the agent, and the revised page locked](docs/demo.gif)
+![A long text plan scrolls in a terminal and stops on one buried decision. Then the same design as a visual plan: a map with a zoom into one box, a decision answered in one tap, a redline edit, a comment, the answers sent to the agent, and the design locked](docs/demo.gif)
 
 </div>
 
