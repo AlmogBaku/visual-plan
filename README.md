@@ -38,22 +38,7 @@ the lock, as a separate document.
 - **One file.** The output is one self-contained `plan.html`: no build, no framework, nothing fetched to show it. It works wherever it is opened.
 - **Design, not tasks.** Built around the target state. No task lists, no code sketches, no who-does-what.
 
-<table>
-<tr>
-<td width="50%"><img src="docs/mockup.png" alt="A working mockup inside the plan, with a tab for each option and a width switch"></td>
-<td width="50%"><img src="docs/review.png" alt="Three answered decisions and one comment, listed in the review pane, with Send answers in the bar"></td>
-</tr>
-<tr>
-<td><b>A mockup you can use.</b> One tab for each option, at phone, tablet or full width.</td>
-<td><b>Your review.</b> Every answer and comment in one pane, and one button to send them.</td>
-</tr>
-<tr>
-<td colspan="2"><img src="docs/lock.png" alt="The revised page with its changed parts marked, and the bar asking for one more tap to lock"></td>
-</tr>
-<tr>
-<td colspan="2"><b>The lock.</b> The revised page marks what changed. Locking takes a second tap, and the bar says so.</td>
-</tr>
-</table>
+<p align="center"><img src="docs/map.png" alt="The overview map of the example plan: six boxes for the parts of the design, joined by labelled arrows, each one a click away from its own zoom" width="92%"></p>
 
 ## Installation
 
@@ -148,7 +133,7 @@ node runtime/pack.mjs examples/example.yaml
 open examples/example.html      # xdg-open on Linux
 ```
 
-<p align="center"><img src="docs/map.png" alt="The overview map of the example plan" width="85%"></p>
+<p align="center"><img src="docs/zoom.png" alt="A zoom into one box of the map: its input, the parts inside it, its output, and one real example" width="85%"></p>
 
 ---
 
