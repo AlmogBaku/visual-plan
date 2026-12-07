@@ -418,3 +418,5 @@ details.fold[open] > summary { margin-bottom: 12px; }
   .card iframe.design { height: 72vh; height: 72svh; min-height: 440px; max-width: none !important; }
   .card.full { padding: 0; margin: 0; } .card.full .dbar { margin-top: 10px; }
 }
+/* a read-only page (the reviewer's brief) has no bar and no comment tools */
+.readonly .bar,.readonly .qbar,.readonly .qpop,.readonly .chgrail,.readonly .review{display:none !important}

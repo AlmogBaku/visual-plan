@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // visual-plan pack: lint the plan data, inline the runtime, write one self-contained HTML file.
-// Usage: node pack.mjs plan.yaml [--out plan.html] [--strict]   (also plan.json, plan.js with `window.PLAN = {...}`, or a page with a <script id="plan"> block)
+// Usage: node pack.mjs plan.yaml [--out plan.html] [--strict] [--reviewer]   (also plan.json, plan.js with `window.PLAN = {...}`, or a page with a <script id="plan"> block)
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, join, basename, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,10 +9,13 @@ import { createRequire } from 'node:module';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
-if (!args[0]) { console.error('usage: node pack.mjs plan.yaml [--out plan.html] [--strict]'); process.exit(2); }
+if (!args[0]) { console.error('usage: node pack.mjs plan.yaml [--out plan.html] [--strict] [--reviewer]'); process.exit(2); }
 const src = resolve(args[0]);
 const outIdx = args.indexOf('--out');
-const out = outIdx >= 0 ? resolve(args[outIdx + 1]) : (/\.(ya?ml|json|js|mjs)$/.test(src) ? src.replace(/\.(ya?ml|json|js|mjs)$/, '.html') : src.replace(/\.html$/, '.packed.html'));
+// --reviewer writes the brief for the person who reviews the finished change: the same plan, cut to one read
+const reviewer = args.includes('--reviewer');
+const ext = reviewer ? '.reviewer.html' : '.html';
+const out = outIdx >= 0 ? resolve(args[outIdx + 1]) : (/\.(ya?ml|json|js|mjs)$/.test(src) ? src.replace(/\.(ya?ml|json|js|mjs)$/, ext) : src.replace(/\.html$/, reviewer ? ext : '.packed.html'));
 const strict = args.includes('--strict');
 
 const raw = readFileSync(src, 'utf8');
@@ -122,6 +125,7 @@ if (dec) {
     if (!d.options || d.options.length < 2) err('decision "' + d.id + '": needs 2 or more options');
     for (const o of d.options || []) for (const f of ['label', 'how', 'gains', 'costs', 'effort', 'reversible']) if (!o[f]) err('decision "' + d.id + '": option "' + strip(o.label) + '" lacks ' + f);
   }
+  if (reviewer && (dec.open || []).length) err("reviewer's brief: " + dec.open.length + ' decision(s) are open; it is made from a locked plan');
   if ((dec.open || []).length === 0 && !(P.status && /lock/i.test(P.status.text || ''))) warn('no open decision: the status should say locked');
 }
 
@@ -141,7 +145,7 @@ if (plan) {
   // visible words: svg markup, mockups and retired lists are not text the reader reads; open decisions are
   // the page's purpose, so the count measures everything around them
   let words = 0;
-  walk(P, 'plan', (s, path) => { if (!/svg$|retired|\.file$|\.open\[/.test(path)) words += strip(String(s).replace(/<svg[\s\S]*?<\/svg>/g, ' ')).split(/\s+/).filter(Boolean).length; });
+  walk(P, 'plan', (s, path) => { if (!/svg$|retired|\.file$|\.open\[|^plan\.review/.test(path)) words += strip(String(s).replace(/<svg[\s\S]*?<\/svg>/g, ' ')).split(/\s+/).filter(Boolean).length; });
   counts.words = words;
   const GUIDE = { 'map boxes': 7, 'settled decisions': 8, words: 2400 };
   for (const k of Object.keys(GUIDE)) if (counts[k] > GUIDE[k]) warn('size: ' + k + ' ' + counts[k] + ' is over the guide of ' + GUIDE[k] + '; merge, fold into a zoom, or cut before you add (sections.md › Size)');
@@ -200,6 +204,20 @@ walk(P.blocks, 'blocks', (s, path) => {
   if (plan && /\b(is|are|was|were|be|been|being)\s+\w+ed\s+by\b/i.test(text)) warn('passive voice at ' + path);
 });
 
+// ---- the reviewer's brief: the problem, the map, the decisions taken, what is out, and where to look first.
+// It leaves out how the code works today, the extras and the mockups, and it is read only.
+let R = P;
+if (reviewer) {
+  if (!plan) { console.error("error: --reviewer needs a plan, not an explainer"); process.exit(1); }
+  if (!Array.isArray(P.review) || !P.review.length) warn("reviewer's brief: no `review` list; name the places in the change to read first");
+  const look = (P.review || []).length ? [{ kind: 'section', id: 'review', title: 'Where to look first', wide: true, cards: [{ html: '<ul>' + P.review.map((x) => '<li>' + x + '</li>').join('') + '</ul>' }] }] : [];
+  R = { ...P, readonly: true, status: { badge: 'settled', text: 'Brief for the reviewer' }, blocks: [...P.blocks.filter((b) => ['map', 'decisions', 'scope'].includes(b.kind)).map((b) => (b.kind === 'decisions' ? { ...b, title: 'The decisions taken', sub: '' } : b)), ...look] };
+  let words = 0;
+  walk({ ...R, blocks: R.blocks.filter((b) => b.kind !== 'map') }, 'plan', (s, path) => { if (!/retired|\.kind$|\.id$|status/.test(path)) words += strip(s).split(/\s+/).filter(Boolean).length; });
+  console.log("brief " + words + ' words outside the map');
+  if (words > 600) warn("reviewer's brief: " + words + ' words outside the map is over the guide of 600; a brief is read in two minutes');
+}
+
 // ---- report
 for (const w of warnings) console.log('warn  ' + w);
 for (const e of errors) console.log('error ' + e);
@@ -217,7 +235,7 @@ const css = readFileSync(join(here, 'visualplan.css'), 'utf8');
 const js = readFileSync(join(here, 'visualplan.js'), 'utf8');
 const shortTitle = (P.shortTitle || P.title).replace(/[<>&]/g, '');
 const html = isContent
-  ? '<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">\n<title>' + shortTitle + '</title>\n<link rel="stylesheet" href="visualplan.css">\n</head><body>\n<script id="plan">\nwindow.PLAN = ' + JSON.stringify(P).replace(/</g, '\\u003c') + ';\n</script>\n<script src="visualplan.js"></script>\n</body></html>\n'
+  ? '<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">\n<title>' + shortTitle + '</title>\n<link rel="stylesheet" href="visualplan.css">\n</head><body>\n<script id="plan">\nwindow.PLAN = ' + JSON.stringify(R).replace(/</g, '\\u003c') + ';\n</script>\n<script src="visualplan.js"></script>\n</body></html>\n'
   : raw;
 let packed = html
   .replace(/<link rel="stylesheet" href="[^"]*visualplan\.css">/, '<style>\n' + css + '\n</style>')

@@ -557,3 +557,7 @@ blocks:
       - 'A notification when a scheduled send fails: support asked; it needs the notification service, which is its own plan.'
     title: What this plan leaves out
 done: a message with a send time goes out within one minute of that time, also when the person is offline, and no message goes out twice.
+review:
+  - The claim statement in <code>server/src/mail/worker.ts</code>, which is what stops a double send.
+  - The migration that adds the send time to <code>messages</code>.
+  - The test that sends at the stored time after a restart.
