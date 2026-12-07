@@ -89,6 +89,7 @@ The agent writes data, never HTML. The pack lints the content file and composes 
 node runtime/pack.mjs plan.yaml                  # → plan.html
 node runtime/pack.mjs plan.yaml --out page.html  # choose the output file
 node runtime/pack.mjs plan.yaml --strict         # warnings fail the build
+node runtime/pack.mjs plan.yaml --reviewer       # → plan.reviewer.html, a one-read brief for the code reviewer
 ```
 
 It also accepts `plan.json`, or `plan.js` with `window.PLAN = {...}`.

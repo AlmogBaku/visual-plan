@@ -15,7 +15,7 @@ setup uses.
   references/words.md           ← the writing rules (STE) and the badge vocabulary
   references/nodes.md           ← the node tree: views, depth, the response, how to author the data
   runtime/visualplan.css  visualplan.js   ← one runtime; the pack inlines them
-  runtime/pack.mjs              ← lint + compose → one self-contained HTML file
+  runtime/pack.mjs              ← lint + compose → one self-contained HTML file; `--reviewer` → the reviewer's brief
   runtime/vendor/js-yaml.js     ← the YAML parser (MIT), so the pack needs only node
   examples/example.yaml         ← a full synthetic plan, open: the content file
   examples/example.html         ← what `pack.mjs example.yaml` makes from it
@@ -149,6 +149,13 @@ A runtime without subagents does steps 2 to 5 inline.
    an answer back before the lock. The Lock button appears only when no decision is open and nothing is unsent. At the lock,
    save the final HTML where the calling skill says, or else beside the plan or the decision record in the
    repository, and hand over to the implementation-plan step.
+9. **The reviewer's brief.** When the change is built, the person who reviews it needs the design in one
+   read, not the page that was written to decide it. Add a top-level `review` list to `plan.yaml`: the
+   few places in the change to read first, each with its reason. Then run
+   `node <skill dir>/runtime/pack.mjs plan.yaml --reviewer`, which writes `plan.reviewer.html`: the
+   opening, the map with its story, the decisions taken, what is out, and the `review` list, read only.
+   It needs a locked plan, and it warns above 600 words outside the map. Where the change departed from
+   the locked design, correct `plan.yaml` first, so the brief describes what was built.
 
 ## The two states of the page
 

@@ -38,6 +38,15 @@ into one paragraph, `|-` keeps each line break.
 
 ```
 node <skill dir>/runtime/pack.mjs plan.yaml          # lints, then writes plan.html beside it
+node <skill dir>/runtime/pack.mjs plan.yaml --reviewer   # after the lock: writes plan.reviewer.html
+```
+
+The reviewer's brief reads one more top-level field, `review`: a list of the places in the change to
+read first. File references are allowed in it, and the plan page does not show it.
+
+```yaml
+review:
+  - The claim statement in <code>server/src/mail/worker.ts</code>, which is what stops a double send.
 ```
 
 A top-level `profile: explainer` switches the lint for a page about an existing system: only `map` and
