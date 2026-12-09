@@ -80,9 +80,11 @@ to live in, and a page organized around its decisions instead of the design.
 What: (a) the open decisions, each one with context (the problem, why now, what is known with file
 references, who is affected), then its options one line each, recommended first and badged, none
 preselected, each option opening a panel with How · Gains · Costs · Effort / risk · Reversible. Open
-questions and open decisions are one list. (b) the settled table, folded: only the decisions that had a
-real alternative: decision · follows from · considered (the library, SDK or pattern adopted or rejected).
-A design fact with no alternative is a zoom note. A closed decision moves into the settled table with its
+questions and open decisions are one list. (b) the settled table, folded: decision · follows from ·
+considered (the library, SDK or pattern adopted or rejected). From a brief, it holds the decisions the
+brief calls settled, as the brief gives them. With no brief, it holds only the decisions that had a real
+alternative, and a design fact with no alternative is a zoom note. `considered` is left out when nothing
+was weighed: an alternative written to fill the cell is an invented fact. A closed decision moves into the settled table with its
 reason. The lock is offered only when the open list is empty.
 Prevents: a decision taken on the person's behalf, a fork hidden in prose, a question outside the list.
 

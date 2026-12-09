@@ -82,7 +82,7 @@ render folded to their title and `summary`; `fold: true` or `false` on a block o
 { kind: "data", cards: [ { badge: "exists", title: "The row", html: "… <pre>one migration</pre> …" } ] }
 
 { kind: "decisions",
-  settled: [ { decision: "…", from: "…", considered: "…" } ],
+  settled: [ { decision: "…", from: "…", considered: "…" } ],   # considered: only when one was weighed
   open: [ { id: "limit", title: "How many per user", context: "<b>Problem.</b> … <b>Why now:</b> … <b>Known:</b> … <b>Affected:</b> …",
             options: [ { label: "A · 50", how: "…", gains: "…", costs: "…", effort: "…", reversible: "…" }, { label: "B · 500", … } ] } ] }
   // the first option is the recommendation; the runtime badges it

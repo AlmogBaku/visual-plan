@@ -44,7 +44,7 @@ setup uses.
   not exist yet, no task lists, no who-does-what. File references appear only as evidence about today's
   code: in *current state*, and in the *known* facts of a decision.
 - **One fact, one place.** A rule lives in the zoom or block that owns it and nowhere else; the settled
-  table holds only decisions that had a real alternative, the scope only what is out.
+  table holds only decisions, the scope only what is out.
 - **It holds only what this plan does.** A related thing appears only when the plan depends on it, and
   only the part it uses: "the tray uses ACP's session/fork", not a tour of the gateway. So no box on the
   map for an unchanged neighbour (draw it as a labelled edge), no term the plan does not add or rename, no
@@ -109,7 +109,10 @@ one **page builder**:
 
 - **It receives** the brief as the person read it, word for word, when one exists; the main session does
   not write a longer outline for it. The builder transcribes: every box, zoom, step and card traces to a
-  sentence of the brief, and it adds only the diagram's layout and the option panels. With no brief, it
+  sentence of the brief, and it adds only the diagram's layout and the option panels. Each item stays
+  the kind of thing the brief made it (a settled decision stays in the settled table, a constraint stays
+  a constraint), and a field the brief has nothing for stays empty: a settled row whose brief names no
+  rejected alternative has no `considered`. With no brief, it
   receives the brief's content, not a draft page: the opening, what is true when the change is done,
   today's parts it replaces (with file references), the core design parts and how they connect, the
   decisions (settled, and open with their options and the recommendation), the scope and the retired
