@@ -31,14 +31,22 @@ A brief is read in a few minutes, or it is not read. The pack prints the page's 
 boxes and nodes, open and settled decisions, extras, words outside the open decisions) and, beside it, what
 changed since the last good pack. It warns in two cases:
 
-- **Over the guide.** About 7 map boxes, 8 settled decisions and 2400 words fit most changes. A change
-  that spans several systems can need more; the guide is a prompt to check, not a gate.
+- **Over the guide.** 7 map boxes, 8 settled decisions and 2400 words are a ceiling for a change that
+  spans several systems, never a target. The size follows the task: most pages are far under it, and a
+  page made from a brief is as long as that brief.
 - **Growth the design does not explain.** The words grew by more than a sixth while the map and the open
   decisions did not. This is the usual way a brief bloats: each round of discussion adds a little and
   nothing comes out.
 
 The fix for either is never a longer page: merge two items, move the fact into the zoom that owns it, or
 cut the weakest item. A settled decision that only restates a design fact is the first to go.
+
+## The kickoff test
+
+The page is a kickoff: it holds the core of the design so that the person, the agent and sometimes peers
+agree on what matters. Each box, zoom, step, card and row must pass one test: it changes what is built, or
+a peer at the kickoff is lost without it. What fails the test is not wrong, it is early: non-functional
+aspects, minor features, edge cases and complete inventories go to the implementation plan after the lock.
 
 ## The story: always written, in this order
 
@@ -56,12 +64,14 @@ Prevents: a map that cannot be read as "what changes", and a tour of the current
 
 ### map
 What: one overview diagram of the proposed design, as a node tree (see `nodes.md`): the top node is the
-map; each box zooms into a node with its purpose, its ports, its inside and one real example; a part of
-the inside can open a third-level node. A box is a part the plan adds or changes. An unchanged neighbour
+map. A box has its one line. It zooms into a node (its ports, its inside, one example) only when it holds
+a core rule that the map cannot show, and a part of the inside opens a third-level node only for the same
+reason. A box is a part the plan adds or changes. An unchanged neighbour
 that the story needs is a dashed `exists` box; any other is a labelled arrow at the edge.
-Under the map, the **story**: a lead that names one real case from the product's own users (PRODUCT.md or
-its equivalent), then one step for each box in the order things happen, one sentence each, about that
-case. The zoom examples use the same case.
+Under the map, when a case makes the design clear and the brief has one, the **story**: a lead that names
+one real case from the product's own users (PRODUCT.md or its equivalent), then one step for each box that
+the case goes through, in the order things happen, one sentence each. The zoom examples use the same case.
+A map that reads without a case has no story.
 The map is the spine of the page: it shows the target state, and every other block bears on it.
 Prevents: a diagram with no thread to follow, a design described only in prose, nuance that has no layer
 to live in, and a page organized around its decisions instead of the design.
@@ -84,7 +94,8 @@ Prevents: a boundary that the reader must guess.
 
 ## Extras: written only when the test is true, then folded
 
-Each extra is off until its test is true for this plan. "It can be filled" is not a test. An extra has a
+Each extra is off until its test is true for this plan and it passes the kickoff test. "It can be
+filled" is not a test. An extra has a
 `summary` of a few words for its folded line. The hand-over names the extras that were left out.
 
 | Block | Written only when | Holds | Prevents |

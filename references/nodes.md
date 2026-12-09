@@ -68,7 +68,7 @@ render folded to their title and `summary`; `fold: true` or `false` on a block o
 
 { kind: "map", note: "one hint sentence under the map",
   story: { lead: "Follow one message. Ann writes at 23:00 and picks 09:00.",
-           steps: [ { node: "composer", text: "one sentence about that case" } ] },   // one step for each box, in order
+           steps: [ { node: "composer", text: "one sentence about that case" } ] },   // optional: one step for each box the case goes through
   legend: [ ["ai", "uses an LLM"], ["code", "plain code"], ["ext", "outside service"], ["data", "data in / out"], ["exists", "exists today, not changed"] ],
   root: "map", nodes: { /* id → node, see Nodes */ } }
 
