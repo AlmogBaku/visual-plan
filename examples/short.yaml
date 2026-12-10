@@ -1,0 +1,85 @@
+# A short visual plan: most pages look like this. `node ../runtime/pack.mjs short.yaml` makes short.html.
+# It is the kickoff for a small change: one diagram, one open decision, no zoom, no story, no extras.
+title: Link previews in their own worker
+status:
+  badge: open
+  text: 1 decision open
+opening: |-
+  PostBox fetches a link preview inside the request that saves a message, so a slow site makes Send slow.
+  This page is the design for a preview worker that fetches the preview after the message is saved.
+done: Send answers at once for a message with a link, and the preview shows when it is ready.
+retired: []
+blocks:
+  - kind: today
+    title: Today, Send waits for the preview
+    sub: The API fetches the preview before it answers.
+    label: The parts this design changes
+    items:
+      - The messages route calls the preview fetcher before it answers (<code>server/src/messages/routes.ts</code>).
+      - The fetcher stores the result in the <code>previews</code> table (<code>server/src/previews/fetch.ts</code>).
+  - kind: map
+    title: 'After: a worker fetches the preview'
+    sub: The API saves the message and puts its links on a queue.
+    legend:
+      - [code, plain code]
+      - [data, data in / out]
+    root: map
+    nodes:
+      map:
+        title: Overview
+        view:
+          type: diagram
+          viewBox: 0 0 1000 200
+          label: 'Link previews: overview'
+          boxes:
+            - { node: api, x: 20, 'y': 50, w: 220, h: 100 }
+            - { node: worker, x: 390, 'y': 50, w: 220, h: 100 }
+            - { node: store, x: 760, 'y': 50, w: 220, h: 100 }
+          svg: |
+            <path d="M240 100 H388" class="arrow" marker-end="url(#ah)"/>
+            <text x="314" y="88" text-anchor="middle" class="m" font-size="11">saved message</text>
+            <path d="M610 100 H758" class="arrow" marker-end="url(#ah)"/>
+            <text x="684" y="88" text-anchor="middle" class="m" font-size="11">preview</text>
+      api:
+        title: 1 · The API
+        cls: code
+        sub: saves, then answers
+        one: The API writes the message, puts its links on a queue and answers. It does not fetch.
+      worker:
+        title: 2 · The preview worker
+        cls: code
+        sub: new
+        one: The worker takes a link from the queue, fetches the preview with the fetcher that exists, and stores it.
+      store:
+        title: 3 · The previews table
+        cls: data
+        sub: no change to its shape
+        one: The message shows the preview when the table has it.
+  - kind: decisions
+    title: One decision is yours
+    settled:
+      - decision: The worker uses the fetcher as it is.
+        from: A new fetcher gives nothing to this change.
+        considered: Write the fetcher again for the worker.
+    open:
+      - id: before
+        title: What the reader sees before the preview is ready
+        context: <b>Problem.</b> A message can show before its preview is there. <b>Why now:</b> the answer sets what the client must draw. <b>Known:</b> a fetch can fail, and then no preview comes. <b>Affected:</b> every person who reads a message with a link.
+        options:
+          - label: A · Nothing, then the preview
+            how: The message shows the plain link, and the preview shows on the next load.
+            gains: No new state in the client.
+            costs: The preview comes late.
+            effort: Low.
+            reversible: 'Yes.'
+          - label: B · A placeholder card
+            how: The message shows an empty card until the preview comes.
+            gains: The layout does not move.
+            costs: One more state in the client, and a card that stays empty when the fetch fails.
+            effort: Medium.
+            reversible: 'Yes.'
+  - kind: scope
+    title: What this design leaves out
+    outside:
+      - A change to what a preview shows.
+      - Previews for messages sent before this change.

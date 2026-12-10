@@ -107,9 +107,7 @@ if (mapBlock) {
     if (n.view && n.view.type === 'parts') for (const p of n.view.parts) if (!(n.notes || {})[p[1]]) warn('map: node "' + id + '" part "' + p[1] + '" has no note');
   }
   const steps = (mapBlock.story || {}).steps || [];
-  if (plan && !steps.length) err('map: story is missing: one example, one step for each box');
   for (const st of steps) if (!N[st.node]) err('map: story step names "' + st.node + '", which does not exist');
-  if (steps.length) for (const b of ((N[mapBlock.root] || {}).view || {}).boxes || []) if (b.node && !steps.some((st) => st.node === b.node)) warn('map: box "' + b.node + '" has no step in the story');
   let changed = true;
   while (changed) { changed = false; for (const [a, b] of edges) { if (depth[a] && !depth[b]) { depth[b] = depth[a] + 1; changed = true; } } }
   for (const [a, b] of edges) if (!N[b]) err('map: node "' + a + '" opens "' + b + '", which does not exist');

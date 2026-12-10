@@ -26,7 +26,7 @@ the lock, as a separate document.
 
 ## Features
 
-- **Zoomable map of the target design.** One overview diagram; click a box to zoom in (map → zoom → detail), with input, inside, output, and one real example at each level.
+- **Zoomable map of the target design.** One overview diagram; a box that holds a core rule zooms in (map → zoom → detail) to its input, inside, output and one example. The page is a kickoff: its size follows the change, and the less critical detail waits for the implementation plan.
 - **A working mockup, when the change has a screen.** Each option is a live page inside the plan, with a tab for each option and a switch for phone, tablet and full width. You use it, then answer.
 - **Only your decisions, as controls.** Each open decision has its context, one-line options with the recommendation first, and a panel per option (how, gains, costs, effort, reversible). Nothing is preselected.
 - **Select, then comment or edit.** Select any text; a small toolbar offers Comment and, on a plan field, Edit. A comment stays on the text as a highlight. An edit is typed in place and shows as a redline.
@@ -102,7 +102,7 @@ A page tells one story, top to bottom. These blocks are always written, in this 
 |---|---|
 | **opening** | What breaks and for whom, what this page is, and one "Done when" sentence |
 | **today** | How it works today, in one sentence; the parts the plan replaces, folded, with file references |
-| **map** | The overview diagram of the target design, as a node tree, with one real example followed step by step |
+| **map** | The overview diagram of the target design, as a node tree; one real example followed step by step when it makes the design clear |
 | **decisions** | Open decisions as questions with options; settled decisions as a folded table |
 | **scope** | What is out |
 
@@ -130,7 +130,8 @@ runtime/                  visualplan.css, visualplan.js, and pack.mjs (lint + co
 decisions and two working mockups. Pack it and open it:
 
 ```bash
-node runtime/pack.mjs examples/example.yaml
+node runtime/pack.mjs examples/example.yaml   # a complex change
+node runtime/pack.mjs examples/short.yaml     # a small change: one diagram, one decision
 open examples/example.html      # xdg-open on Linux
 ```
 

@@ -1,0 +1,1637 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
+<title>Link previews in their own worker</title>
+<style>
+/* visual-plan runtime · one page: opening, map with zoom (depth 3), blocks, decisions with option panels, Respond sheet */
+:root {
+  --bg: #f5f6f8; --surface: #fff; --sunk: #eceef3; --fg: #151a24; --muted: #5b6474; --line: #d9dde5;
+  --accent: #2b59c3; --accent-soft: #e6ecfb;
+  --ai: #6b3fb8; --ai-soft: #efe8fb; --code: #22774e; --code-soft: #e2f3e9; --ext: #1f69a3; --ext-soft: #e1eef9;
+  --data: #6b5a2e; --data-soft: #f6efdc; --risk: #b3261e; --risk-soft: #fbe7e5; --warn: #9a5a00; --warn-soft: #fdf0db;
+  --shade: rgba(21, 26, 36, .16);
+  --display: "Schibsted Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --body: "Source Sans 3", -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0f1218; --surface: #171c25; --sunk: #1e2531; --fg: #e7eaf0; --muted: #9ba4b6; --line: #2c3444;
+  --accent: #91b1ff; --accent-soft: #1d2a47;
+  --ai: #c6a9f6; --ai-soft: #2a2141; --code: #82d4a7; --code-soft: #16302a; --ext: #8fc5f0; --ext-soft: #172a3b;
+  --data: #e3c47e; --data-soft: #30291a; --risk: #ff8f86; --risk-soft: #3a1c1a; --warn: #f0b85c; --warn-soft: #33270f; --shade: rgba(0, 0, 0, .5); color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0f1218; --surface: #171c25; --sunk: #1e2531; --fg: #e7eaf0; --muted: #9ba4b6; --line: #2c3444;
+  --accent: #91b1ff; --accent-soft: #1d2a47;
+  --ai: #c6a9f6; --ai-soft: #2a2141; --code: #82d4a7; --code-soft: #16302a; --ext: #8fc5f0; --ext-soft: #172a3b;
+  --data: #e3c47e; --data-soft: #30291a; --risk: #ff8f86; --risk-soft: #3a1c1a; --warn: #f0b85c; --warn-soft: #33270f; --shade: rgba(0, 0, 0, .5); color-scheme: dark }
+
+* { box-sizing: border-box; }
+::selection { background: var(--accent-soft); color: var(--fg); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+h3 { font: 700 16px/1.3 var(--display); margin: 0 0 8px; }
+h3 .tag { vertical-align: 2px; }
+body { background: var(--bg); color: var(--fg); font: 16.5px/1.55 var(--body); margin: 0; overflow-wrap: break-word; overflow-x: clip; }
+code { overflow-wrap: anywhere; }
+.wrap { max-width: 1160px; margin: 0 auto; padding: 28px 18px 120px; }
+h1 { font: 800 clamp(26px, 3.6vw, 36px)/1.1 var(--display); letter-spacing: -.015em; margin: 0 0 8px; }
+h1 .tag { vertical-align: middle; font-size: 12px; margin-left: 8px; }
+h2.sec { font: 800 26px/1.2 var(--display); margin: 0 0 12px; }
+h1, h2 { text-wrap: balance; } p, li { text-wrap: pretty; }
+.opening { color: var(--muted); font-size: 18px; max-width: 72ch; margin: 0 0 14px; }
+.done { max-width: 72ch; margin: 0 0 14px; } .done b { font: 600 11.5px var(--mono); letter-spacing: .09em; text-transform: uppercase; color: var(--code); margin-right: 8px; }
+.toc { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 18px; }
+.toc a { font: 600 14px var(--body); color: var(--fg); text-decoration: none; border: 1px solid var(--line); background: var(--surface); padding: 6px 12px; border-radius: 99px; }
+.toc a:hover, .toc a:focus-visible { border-color: var(--accent); color: var(--accent); outline: none; }
+section.block { margin-top: 44px; scroll-margin-top: 16px; }
+.sub { color: var(--muted); max-width: 76ch; margin: 0 0 16px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; min-width: 0; position: relative; }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.grid2 > .card:only-child { grid-column: 1 / -1; }
+.lbl { font: 600 11.5px var(--mono); letter-spacing: .09em; text-transform: uppercase; color: var(--muted); margin: 22px 0 8px; }
+.card .lbl { margin-top: 0; }
+.card p { margin: 0 0 6px; } .card p:last-child { margin-bottom: 0; }
+.card ul, .card ol { margin: 0; padding-left: 18px; } .card li { margin: 4px 0; }
+.card img { display: block; max-width: 100%; height: auto; border-radius: 10px; margin: 0 0 10px; }
+.grid2.wide { grid-template-columns: minmax(0, 1fr); }
+.dbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; }
+.dbar h3 { margin: 0; } .dbar .seg[data-seg="w"] { margin-left: auto; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 99px; background: var(--sunk); padding: 2px; }
+.seg button, .dfull { font: 600 13px var(--body); color: var(--muted); background: none; border: 0; border-radius: 99px; padding: 5px 12px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--accent); box-shadow: 0 0 0 1px var(--line); }
+.dfull { border: 1px solid var(--line); background: var(--surface); color: var(--fg); }
+.seg button:hover, .dfull:hover { color: var(--accent); }
+.dwrap { background: var(--sunk); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.card iframe.design { display: block; width: 100%; height: 80vh; min-height: 520px; border: 0; background: #fff; margin: 0 auto; }
+.card.full { position: fixed; inset: 0; z-index: 60; border-radius: 0; border: 0; display: flex; flex-direction: column; padding: 12px 16px; }
+.card.full .dwrap { flex: 1; min-height: 0; } .card.full iframe.design { height: 100%; min-height: 0; }
+html.dlock { overflow: hidden; }
+.box { background: var(--sunk); border-radius: 10px; padding: 12px 14px; font-size: 15px; min-width: 0; }
+pre { margin: 0; font: 12.5px/1.5 var(--mono); white-space: pre-wrap; word-break: break-word; }
+code { font: 13px var(--mono); background: var(--sunk); padding: 1px 5px; border-radius: 4px; }
+.box code, .port code, .note code { background: var(--surface); }
+.exstrip { background: var(--data-soft); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; font-size: 15px; display: grid; gap: 6px; margin-bottom: 16px; max-width: 900px; }
+.exb { display: block; } .exb b { font-family: var(--mono); font-size: 12.5px; color: var(--data); margin-right: 6px; }
+
+/* badges */
+.tag { display: inline-block; font: 700 10.5px var(--mono); letter-spacing: .05em; text-transform: uppercase; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--line); background: var(--sunk); color: var(--muted); vertical-align: 1px; margin-right: 6px; white-space: nowrap; }
+.tag.recommended, .tag.rec { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.tag.keep, .tag.recovered { border-color: var(--code); background: var(--code-soft); color: var(--code); }
+.tag.flag { border-color: var(--warn); background: var(--warn-soft); color: var(--warn); }
+.tag.exists { border-color: var(--ext); background: var(--ext-soft); color: var(--ext); }
+.tag.answered { border-color: var(--code); background: var(--code-soft); color: var(--code); }
+a.tag { text-decoration: none; }
+.tag.failed { border-color: var(--risk); background: var(--risk-soft); color: var(--risk); }
+.tag.open { border-color: var(--warn); background: var(--warn-soft); color: var(--warn); }
+.tag.new, .tag.round { border-color: var(--ext); background: var(--ext-soft); color: var(--ext); }
+.tag.withheld, .tag.settled { border-color: var(--muted); }
+
+/* tables */
+.tblwrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.deftable { width: 100%; border-collapse: collapse; font-size: 14.5px; font-variant-numeric: tabular-nums; }
+.deftable th, .deftable td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.deftable th { font: 600 11px var(--mono); letter-spacing: .07em; text-transform: uppercase; color: var(--muted); background: var(--sunk); }
+.deftable tr:last-child td { border-bottom: 0; }
+
+/* terms */
+.termflow { display: flex; gap: 8px; align-items: stretch; flex-wrap: wrap; }
+.termflow .sep { align-self: center; color: var(--muted); font-weight: 700; }
+.tcard { flex: 1 1 200px; min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font-size: 14.5px; position: relative; }
+.tcard b.tt { display: block; font: 700 15.5px var(--display); margin: 6px 0 4px; }
+.tcard p { margin: 0 0 6px; } .tcard .ex { background: var(--sunk); border-radius: 8px; padding: 6px 8px; margin: 0; } .tcard .ex code { background: var(--surface); }
+.term { font: 700 11px var(--mono); padding: 1px 7px; border-radius: 99px; margin-right: 6px; letter-spacing: .03em; vertical-align: 1px; }
+.term.car { background: var(--data-soft); color: var(--data); } .term.cell { background: var(--ext-soft); color: var(--ext); }
+.term.shape { background: var(--ai-soft); color: var(--ai); } .term.slot { background: var(--code-soft); color: var(--code); }
+
+/* map stage */
+.crumbs { display: flex; gap: 8px; align-items: center; font-size: 14.5px; min-height: 32px; margin-bottom: 8px; white-space: nowrap; overflow-x: auto; scroll-margin-top: 12px; }
+.crumbs button { font: 600 14.5px var(--body); background: none; border: 0; color: var(--accent); cursor: pointer; padding: 4px 2px; }
+.crumbs span { color: var(--muted); }
+@media (min-width: 641px) { .fitbtn { display: none; } }
+svg .nd .tf { display: none; fill: var(--fg); }
+.stage { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+.ov, .diag { position: relative; overflow-x: auto; }
+.ov { padding: 10px; }
+.ov::after, .diag::after { content: attr(data-scroll); display: none; position: sticky; left: 0; font: 600 12px var(--body); color: var(--muted); padding: 0 4px 6px; }
+.ov svg { display: block; width: 100%; min-width: 720px; height: auto; }
+.diag svg { display: block; width: 100%; min-width: 600px; height: auto; }
+.hint .how { color: var(--accent); font-weight: 600; }
+.hint { font-size: 14px; color: var(--muted); padding: 0 18px 14px; display: flex; gap: 18px; flex-wrap: wrap; align-items: center; }
+.key { display: inline-flex; gap: 6px; align-items: center; } .key i { width: 12px; height: 12px; border-radius: 3px; border: 1.5px solid; display: inline-block; }
+.key i.ai { background: var(--ai-soft); border-color: var(--ai); } .key i.code { background: var(--code-soft); border-color: var(--code); }
+.key i.exists { background: var(--sunk); border-color: var(--muted); border-style: dashed; } .key i.ext { background: var(--ext-soft); border-color: var(--ext); } .key i.data { background: var(--data-soft); border-color: var(--data); }
+svg text { font-family: var(--body); }
+svg .t { fill: var(--fg); } svg .m { fill: var(--muted); }
+svg .ai { fill: var(--ai-soft); stroke: var(--ai); } svg .code { fill: var(--code-soft); stroke: var(--code); }
+svg .ext { fill: var(--ext-soft); stroke: var(--ext); } svg .data { fill: var(--data-soft); stroke: var(--data); }
+svg .exists { fill: var(--sunk); stroke: var(--muted); stroke-dasharray: 5 4; } svg .frame { fill: var(--sunk); stroke: var(--line); }
+svg .arrow { stroke: var(--muted); fill: none; stroke-width: 1.8; } svg .arrowhead { fill: var(--muted); }
+svg .badge-ai { fill: var(--ai); } svg .badge-code { fill: var(--code); } svg .badge-t { fill: var(--surface); }
+svg .grp { fill: none; stroke: var(--line); stroke-dasharray: 6 4; } svg .grpt { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+svg .lbl2 { font-size: 12.5px; font-weight: 700; } svg .sm { font-size: 10.5px; }
+svg .nd { cursor: pointer; } svg .nd rect { stroke-width: 1.6; transition: stroke-width .15s; }
+svg .nd:hover rect, svg .nd.on rect, svg .nd:focus-visible rect { stroke-width: 3.2; } svg .nd:focus { outline: none; }
+svg .zoom { fill: var(--accent); font-size: 15px; font-weight: 700; opacity: .55; transition: opacity .15s; }
+svg .nd:hover .zoom, svg .nd:focus-visible .zoom { opacity: 1; }
+
+/* node detail */
+.detail { padding: 22px 24px 26px; }
+.dt-head { display: flex; gap: 14px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
+.dt-actions { display: flex; gap: 10px; align-items: center; }
+.dt-head h2 { font: 800 28px/1.15 var(--display); margin: 6px 0 8px; }
+.badges { display: flex; gap: 6px; flex-wrap: wrap; }
+.bdg { font: 600 11.5px var(--mono); padding: 3px 9px; border-radius: 6px; border: 1px solid var(--line); background: var(--sunk); color: var(--fg); }
+.bdg b { color: var(--muted); font-weight: 600; margin-right: 4px; }
+.bdg.ai { border-color: var(--ai); background: var(--ai-soft); color: var(--ai); } .bdg.code { border-color: var(--code); background: var(--code-soft); color: var(--code); }
+.bdg.ext { border-color: var(--ext); background: var(--ext-soft); color: var(--ext); } .bdg.data { border-color: var(--data); background: var(--data-soft); color: var(--data); }
+.one { font-size: 18px; max-width: 74ch; margin: 8px 0 18px; }
+.io { display: grid; grid-template-columns: minmax(170px, 230px) minmax(0, 1fr) minmax(170px, 230px); gap: 12px; align-items: start; }
+.io.noports { grid-template-columns: minmax(0, 1fr); }
+.port { border: 1.5px solid var(--data); background: var(--data-soft); border-radius: 12px; padding: 12px 14px; font-size: 14px; min-width: 0; }
+.port h4 { margin: 0 0 6px; font: 700 12px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--data); }
+.port ul { margin: 0 0 8px; padding-left: 16px; } .port li { margin: 2px 0; }
+.port .meta { border-top: 1px dashed var(--data); padding-top: 6px; margin-top: 6px; color: var(--muted); font-size: 13px; } .port .meta b { color: var(--fg); }
+.inside { border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: var(--bg); min-width: 0; }
+.inside .cap { font: 600 13px var(--body); color: var(--muted); margin-bottom: 8px; }
+.flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.node { flex: 1 1 120px; min-width: 0; max-width: 220px; text-align: left; border: 1.5px solid; border-radius: 10px; padding: 8px 10px; background: var(--surface); color: var(--fg); font: inherit; cursor: pointer; align-self: stretch; }
+.node b { display: block; font: 700 14.5px/1.25 var(--display); } .node small { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px; line-height: 1.35; }
+.node.ai { background: var(--ai-soft); border-color: var(--ai); } .node.code { background: var(--code-soft); border-color: var(--code); }
+.node.ext { background: var(--ext-soft); border-color: var(--ext); } .node.data { background: var(--data-soft); border-color: var(--data); }
+.node[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--accent); } .node:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sep { color: var(--muted); font-weight: 700; flex: 0 0 auto; }
+.note { margin-top: 12px; background: var(--sunk); border-radius: 10px; padding: 12px 14px; font-size: 15.5px; }
+.note b { font-family: var(--display); } .note .go { margin-top: 10px; border-color: var(--accent); color: var(--accent); }
+.cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; margin-top: 14px; }
+.nav { display: flex; justify-content: space-between; gap: 10px; margin-top: 24px; flex-wrap: wrap; scroll-margin-bottom: 80px; }
+.btn { font: 600 14.5px var(--body); border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 99px; padding: 8px 14px; cursor: pointer; }
+.btn:hover { border-color: var(--accent); color: var(--accent); } .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn.pri { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+/* the two actions of the bar differ in colour and icon: send is the accent, lock is the green of a kept decision */
+/* the two actions of the bar: sending is the accent with an arrow, locking is the green of a kept decision with a padlock */
+.bar .btn { white-space: nowrap; } .btn.send, .btn.ok { color: var(--bg); } .btn.send { background: var(--accent); border-color: var(--accent); } .btn.ok { background: var(--code); border-color: var(--code); }
+.btn.send:hover, .btn.ok:hover { color: var(--bg); filter: brightness(1.12); }
+.btn:disabled, .btn:disabled:hover { color: var(--muted); border-color: var(--line); background: none; cursor: default; }
+.btn.send::before, .btn.ok::before { content: ''; display: inline-block; width: 1em; height: 1em; margin-right: 7px; vertical-align: -0.14em; background: currentColor; -webkit-mask: var(--ico) center / contain no-repeat; mask: var(--ico) center / contain no-repeat; }
+.btn.send { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M1 1.5 15 8 1 14.5 3.2 8z'/%3E%3C/svg%3E"); }
+.btn.ok { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M4 7V5a4 4 0 0 1 8 0v2h1v8H3V7zm2 0h4V5a2 2 0 0 0-4 0z'/%3E%3C/svg%3E"); }
+
+/* machine */
+.machine { display: grid; gap: 10px; }
+.mgrid { display: grid; gap: 8px; }
+.mstate { border: 1.5px solid var(--line); border-radius: 10px; padding: 8px 10px; background: var(--surface); font-size: 14px; cursor: pointer; text-align: left; }
+.mstate b { display: block; font: 700 14px var(--display); } .mstate.on { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.marrows { font-size: 13.5px; color: var(--muted); } .marrows li.on { color: var(--fg); font-weight: 600; }
+
+/* calls */
+.calls { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow: hidden; font: 12.5px/1.6 var(--mono); margin-top: 6px; }
+.cl-head { display: flex; gap: 14px; align-items: center; padding: 7px 12px; background: var(--sunk); border-bottom: 1px solid var(--line); font: 600 12px var(--body); color: var(--muted); flex-wrap: wrap; }
+.cl-head .k { display: inline-flex; gap: 6px; align-items: center; } .cl-head .k i { font: 700 11px var(--mono); width: 18px; text-align: center; border-radius: 4px; }
+.cl-rows { padding: 6px 0; overflow-x: auto; }
+.cl-row { display: flex; align-items: baseline; padding: 1px 12px 1px 0; white-space: nowrap; min-height: 22px; }
+.cl-row:hover { filter: brightness(.97); }
+.cl-rail { width: 28px; flex: 0 0 28px; text-align: center; color: var(--muted); font-weight: 700; cursor: pointer; border-radius: 4px; }
+.cl-rail:hover { background: var(--sunk); }
+.cl-rail:empty:hover::before { content: '×'; }
+.cl-rows.norail .cl-rail { width: 14px; flex-basis: 14px; }
+.cl-tg { color: var(--line); white-space: pre; }
+.cl-nm { color: var(--fg); } .cl-note { color: var(--muted); font-family: var(--body); font-size: 13px; margin-left: 14px; }
+.cl-loc { margin-left: auto; padding-left: 18px; color: var(--ext); font-size: 12px; flex: 0 0 auto; }
+.cl-row.m-add { background: var(--code-soft); } .cl-row.m-add .cl-rail { color: var(--code); } .cl-row.m-add .cl-nm { font-weight: 700; }
+.cl-row.m-mod { background: var(--warn-soft); } .cl-row.m-mod .cl-rail { color: var(--warn); } .cl-row.m-mod .cl-nm { font-weight: 700; }
+.cl-row.m-ai { background: var(--ai-soft); } .cl-row.m-ai .cl-rail { color: var(--ai); }
+.cl-row.struck .cl-nm, .cl-row.struck .cl-note { text-decoration: line-through; color: var(--muted); }
+.cl-row.struck { background: var(--sunk); }
+
+/* decisions */
+.dec { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; margin-top: 12px; position: relative; }
+.dec h3 { margin: 0 0 8px; font-size: 16.5px; }
+.ctx { font-size: 14.5px; line-height: 1.7; margin: 0 0 6px; max-width: 86ch; }
+.opts { display: grid; gap: 8px; margin-top: 10px; }
+.opt { text-align: left; font: 600 14.5px var(--body); color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; cursor: pointer; }
+.opt:hover, .opt:focus-visible { border-color: var(--accent); outline: none; } .opt:focus-visible { box-shadow: 0 0 0 1px var(--accent); }
+.opt[aria-expanded="true"] { border-color: var(--accent); }
+.opt .pick { color: var(--code); }
+.opt .pick { float: right; font: 600 11px var(--mono); }
+.optd { display: none; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 10px 10px; margin-top: -8px; padding: 12px 14px 10px; background: var(--bg); font-size: 14px; }
+.optd.show { display: block; }
+.optd dl { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 4px 12px; margin: 0; }
+.optd dt { font: 600 11px var(--mono); letter-spacing: .07em; text-transform: uppercase; color: var(--muted); padding-top: 2px; } .optd dd { margin: 0; }
+.optd .choose, .optd .use { margin-top: 10px; } .optd .choose:hover, .optd .use:hover { border-color: var(--code); color: var(--code); }
+.optd .oth { display: block; font: 600 11px var(--mono); letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.optd .oth textarea { display: block; width: 100%; min-height: 76px; margin-top: 6px; font: 14.5px/1.45 var(--body); letter-spacing: 0; text-transform: none; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--fg); resize: vertical; }
+.optd .oth textarea:focus-visible { border-color: var(--accent); }
+.openhead { margin-top: 26px; font-size: 18px; } .openhead:first-child { margin-top: 0; }
+
+/* the review and respond */
+/* the review: the toolbar on a selection and its comment box, the marks a reader leaves, and the pane that lists them.
+   What the reader wrote is the accent (blue); what the agent changed is amber (changed) and green (added). */
+.qbar[hidden], .qbar button[hidden], .qpop[hidden] { display: none; }
+.qbar { position: absolute; z-index: 4; display: flex; gap: 2px; padding: 3px; background: var(--surface); border: 1px solid var(--line); border-radius: 11px; box-shadow: 0 4px 16px var(--shade); }
+.qbar button { display: inline-flex; align-items: center; gap: 6px; font: 600 13.5px var(--body); color: var(--fg); background: none; border: 0; border-radius: 8px; padding: 6px 11px 6px 9px; cursor: pointer; white-space: nowrap; }
+.qbar button svg { color: var(--accent); flex: none; }
+.qbar button:hover, .qbar button:active { background: var(--accent-soft); color: var(--accent); } .qbar button:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
+.qbar button + button { box-shadow: -1px 0 0 var(--line); border-radius: 0 8px 8px 0; } .qbar button:first-child:not(:last-child) { border-radius: 8px 0 0 8px; }
+.qpop { position: absolute; z-index: 4; width: min(340px, calc(100vw - 16px)); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px; box-shadow: 0 6px 24px var(--shade); }
+.qpop .qq { margin: 0 0 10px; max-height: 4.6em; overflow: auto; font-size: 14px; line-height: 1.5; color: var(--fg); }
+/* the quoted words look as they do on the page: highlighted */
+.qq > span, .rv-q { background: var(--accent-soft); border-bottom: 2px solid var(--accent); padding: 0 1px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+/* one field style for the three places a reader types: the comment box, a comment in the pane, an Other answer */
+.qpop textarea, .rv-ta { display: block; width: 100%; min-height: 72px; font: 14.5px/1.45 var(--body); padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--fg); resize: vertical; }
+.qpop textarea:focus, .rv-ta:focus { border-color: var(--accent); }
+.qpop textarea::placeholder, .rv-ta::placeholder, .optd .oth textarea::placeholder { color: var(--muted); opacity: 1; }
+.qpop .row { display: flex; gap: 8px; margin-top: 10px; }
+/* a comment on words: the words stay highlighted; an edit: the old words struck in red, the new ones in green */
+mark.qm { background: var(--accent-soft); color: inherit; border-bottom: 2px solid var(--accent); cursor: pointer; }
+mark.qm:hover { background: color-mix(in srgb, var(--accent) 15%, var(--surface)); }   /* muted words on it keep 4.5:1 */
+mark.qm.sent { background: none; border-bottom: 2px dotted var(--muted); } mark.qm.sent:hover { background: var(--sunk); }
+svg tspan.qm { fill: var(--accent); text-decoration: underline; cursor: pointer; } svg tspan.qm.sent { fill: var(--muted); }
+del.rl, ins.rl { border-radius: 3px; padding: 0 2px; cursor: pointer; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+del.rl { color: var(--risk); background: var(--risk-soft); text-decoration: line-through; text-decoration-thickness: 1.5px; }
+ins.rl { color: var(--code); background: var(--code-soft); text-decoration: none; }
+svg .rl-del { fill: var(--risk); text-decoration: line-through; cursor: pointer; } svg .rl-ins { fill: var(--code); text-decoration: underline; cursor: pointer; }
+.edited.sent del.rl, .edited.sent ins.rl, .rv-e.sent del.rl, .rv-e.sent ins.rl { color: var(--muted); background: var(--sunk); }
+svg .edited.sent .rl-del, svg .edited.sent .rl-ins { fill: var(--muted); }
+.editing, .editing:focus { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 3px; caret-color: var(--accent); }
+.cl-row.struck.sent { background: none; } .cl-row.struck .cl-nm { cursor: pointer; }
+.pulse { animation: pulse 1.5s ease-out 1; } @keyframes pulse { 0%, 35% { box-shadow: 0 0 0 3px var(--accent); background-color: var(--accent-soft); } 100% { box-shadow: 0 0 0 14px transparent; } }
+svg .nd.pulse { animation: none; } svg .nd.pulse rect { stroke-width: 3.2; }
+@media (prefers-reduced-motion: reduce) { .pulse { animation: none; outline: 2px solid var(--accent); outline-offset: 3px; } }
+/* the pane: beside the page on a wide screen, a drawer over it on a narrow one; it always ends above the bar */
+.review { position: fixed; z-index: 5; top: var(--vvt, 0px); right: 0; bottom: max(var(--barh, 58px), var(--kb, 0px)); width: 340px; max-width: 100%; display: flex; flex-direction: column; padding-right: env(safe-area-inset-right); background: var(--surface); border-left: 1px solid var(--line); font-size: 14.5px; }
+/* the pane slides in from the right, and the page makes room for it at once (a page that reflows each frame is slow);
+   a hidden pane keeps its box so that it can slide */
+.review[hidden] { display: flex; visibility: hidden; transform: translateX(100%); }
+.review { transition: transform .22s cubic-bezier(.2, .7, .3, 1), visibility 0s; } .review[hidden] { transition: transform .18s ease-in, visibility 0s .18s; }
+@media (min-width: 1100px) { html.rv-open body { padding-right: 340px; } }
+@media (prefers-reduced-motion: reduce) { .review, .review[hidden] { transition: none; } }
+@media (max-width: 1099px) { .review { box-shadow: -10px 0 30px var(--shade); } }
+.rv-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 8px 10px 18px; border-bottom: 1px solid var(--line); }
+.rv-head h2 { margin: 0; font: 800 19px/1.2 var(--display); }
+.rv-close { display: grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0; color: var(--muted); background: none; border: 0; border-radius: 99px; cursor: pointer; }
+.rv-close:hover { color: var(--fg); background: var(--sunk); } .rv-close:active { background: var(--line); }
+.rv-body { flex: 1; overflow: auto; padding: 0 18px 24px; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+/* a section: its title, its count and the one action on all of it */
+.rv-sh { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 24px 0 8px; }
+.rv-sec { font: 600 11.5px var(--mono); letter-spacing: .09em; text-transform: uppercase; color: var(--muted); margin: 24px 0 8px; }
+.rv-sh .rv-sec { margin: 0; } .rv-body > :first-child { margin-top: 16px; }
+.rv-decs { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.rv-dec { display: block; width: 100%; text-align: left; font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px 10px; cursor: pointer; }
+.rv-dec b { display: block; font: 700 14px/1.3 var(--display); } .rv-dec span { display: block; margin-top: 3px; font: 600 13px/1.4 var(--body); color: var(--code); } .rv-dec span.na { color: var(--warn); }
+.rv-dec:hover, .rv-e:hover { border-color: var(--accent); } .rv-dec:active, .rv-e:active { background: var(--sunk); }
+/* an entry of the reader: a card, the whole of it goes to its place; its where-label is the same jump for a keyboard */
+.rv-e { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px 11px; margin-bottom: 8px; background: var(--bg); cursor: pointer; }
+.rv-e:not(.sent) .rv-sent { display: none; }
+.rv-h { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-height: 22px; }
+.rv-h .tag { margin: 0; }
+/* the kind of an entry is a badge like every tag on the page: the reader's own in the accent, the agent's in its colours */
+.tag.rv-k.comment, .tag.rv-k.edit, .tag.rv-k.struck { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.tag.rv-k.chg, .tag.rv-k.gone { border-color: var(--warn); background: var(--warn-soft); color: var(--warn); }
+.tag.rv-k.chg-new { border-color: var(--code); background: var(--code-soft); color: var(--code); }
+.tag.rv-k.rmd { border-color: var(--risk); background: var(--risk-soft); color: var(--risk); }
+/* the actions of an entry are plain words that show a box on hover; they stay together at the right, and wrap as one */
+.rv-acts { display: flex; gap: 2px; margin-left: auto; }
+.rv-rm { font: 600 13px var(--body); color: var(--muted); background: none; border: 0; border-radius: 6px; padding: 2px 7px; cursor: pointer; }
+.rv-rm:hover { color: var(--risk); background: var(--sunk); } .rv-ed:hover { color: var(--accent); } .rv-rm:active { background: var(--line); }
+.rv-go { --go: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2.5 8h10M8.5 4l4 4-4 4' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  display: inline-block; max-width: 100%; margin: 6px 0 0; padding: 0; font: 600 13px/1.35 var(--body); color: var(--muted); background: none; border: 0; border-radius: 4px; text-align: left; cursor: pointer; }
+button.rv-go::after { content: ''; display: inline-block; width: 12px; height: 12px; margin-left: 5px; vertical-align: -1px; background: currentColor; -webkit-mask: var(--go) center / contain no-repeat; mask: var(--go) center / contain no-repeat; }
+.rv-e:hover button.rv-go, button.rv-go:hover, button.rv-go:focus-visible { color: var(--accent); }
+.rv-e blockquote { margin: 6px 0 0; font-size: 14.5px; line-height: 1.5; color: var(--fg); }
+.rv-diff { margin: 6px 0 0; font-size: 14.5px; line-height: 1.5; }
+.rv-t { margin: 6px 0 0; font: 14.5px/1.45 var(--body); color: var(--fg); overflow-wrap: anywhere; }
+.rv-ta { margin-top: 6px; }
+.rv-empty { color: var(--muted); margin: 0; }
+/* a sent entry stays, greyed: muted words, no fill; still readable, and still editable */
+.rv-e.sent { background: none; }
+.rv-e.sent .tag.rv-k { border-color: var(--line); background: var(--sunk); color: var(--muted); }
+.rv-e.sent blockquote, .rv-e.sent .rv-t { color: var(--muted); } .rv-e.sent .rv-q { background: none; border-bottom: 2px dotted var(--muted); }
+/* what the agent changed is a plain list, read only, apart from the cards of what the reader wrote */
+.rv-chgs { border-top: 1px solid var(--line); }
+.rv-e.rv-chg, .rv-e.rv-gone { margin: 0; padding: 10px 6px 11px; background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
+.rv-e.rv-chg:hover { background: var(--bg); border-color: var(--line); } .rv-e.rv-chg:active { background: var(--sunk); }
+.rv-chg .rv-h .rv-go, .rv-gone .rv-h .rv-go { margin: 0; }
+/* what the agent changed: a bar in the margin left of the changed text (amber changed, green new), a dot on a box or a part
+   that holds a change, a tag on a fold that holds one; a bar is a button that opens its change in the pane */
+.chgrail { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.chg-bar { position: absolute; z-index: 3; margin: 0; padding: 0; border: 0; border-radius: 4px; background: none; cursor: pointer; }
+.chg-bar::before { content: ''; position: absolute; left: var(--bx); top: var(--by); width: 3px; height: var(--bh); border-radius: 2px; background: var(--warn); }
+.chg-bar.chg-new::before { background: var(--code); }
+.chg-bar:hover::before, .chg-bar:focus-visible::before { left: calc(var(--bx) - 1px); width: 5px; }
+.chg-bar:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+svg .chg-dot { fill: var(--warn); stroke: var(--surface); stroke-width: 3; } svg .chg-dot.chg-new { fill: var(--code); }
+.node.chg-in, .mstate.chg-in, .seg button.chg-in { position: relative; }
+.chg-in::after { content: ''; position: absolute; top: -5px; right: -5px; width: 10px; height: 10px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 0 2px var(--surface); }
+.chg-in.chg-new::after { background: var(--code); } .seg button.chg-in::after { top: 3px; right: 3px; width: 7px; height: 7px; }
+.tag.chg-tag { border-color: var(--warn); background: var(--warn-soft); color: var(--warn); }
+.bar .chgbtn { font: inherit; font-weight: 700; color: var(--warn); background: none; border: 0; border-radius: 4px; padding: 8px 0; margin: -8px 0; cursor: pointer; white-space: nowrap; text-underline-offset: 3px; }
+.bar .chgbtn::before { content: ''; display: inline-block; width: 3px; height: 1em; margin-right: 6px; border-radius: 2px; background: var(--warn); vertical-align: -0.15em; }
+.bar .chgbtn:hover { text-decoration: underline; }
+.rv-e.rv-gone, .rv-gone .rv-go { cursor: default; } .rv-e.rv-gone:hover { border-color: var(--line); }
+.rv-more { color: var(--muted); font-size: 13px; }
+.bar .rvbtn { margin-left: auto; } .bar .rvbtn ~ .acts { margin-left: 0; } .rvbtn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+/* the bar keeps clear of a phone's home indicator and its rounded corners (the page covers the whole screen) */
+.bar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 10px; align-items: center; justify-content: flex-end; padding: 10px max(18px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left)); background: var(--surface); border-top: 1px solid var(--line); z-index: 5; font-size: 14px; color: var(--muted); }
+.wrap { padding-left: max(18px, env(safe-area-inset-left)); padding-right: max(18px, env(safe-area-inset-right)); }
+.bar .acts { display: flex; gap: 10px; margin-left: auto; } .bar .state a { color: var(--accent); text-underline-offset: 2px; } /* the second step of a lock looks like a different bar: amber where the first step is green, and the button asks for the tap */
+.bar { transition: background-color .18s ease-out; } .bar.confirm { background: var(--warn-soft); border-top: 2px solid var(--warn); padding-top: 9px; } .bar.confirm .state { color: var(--fg); } .bar.confirm .state b { font-weight: 700; }
+.btn.ask, .btn.ask:hover { background: var(--warn); border-color: var(--warn); } .btn.ask { outline: 2px solid var(--warn); animation: ask .9s cubic-bezier(.16, 1, .3, 1) 2; } @keyframes ask { from { outline-offset: 0; } to { outline-offset: 7px; outline-color: transparent; } }
+@media (prefers-reduced-motion: reduce) { .btn.ask { animation: none; outline-offset: 3px; } .bar { transition: none; } }
+.bar .sent { color: var(--code); font-weight: 600; } .bar .sent:not(:empty) ~ .acts, .bar:has(.sent:not(:empty)) .state { display: none; }
+/* a finger: each control of the review is 44px tall, its look stays compact; a field is 16px, so a phone does not zoom into it */
+@media (max-width: 640px), (pointer: coarse) {
+  .qbar button { min-height: 44px; padding: 0 14px 0 12px; }
+  .qpop .btn, .bar .btn { min-height: 44px; }
+  .qpop textarea, .rv-ta, .optd .oth textarea { font-size: 16px; }
+  .rv-head { padding-top: 6px; padding-bottom: 6px; } .rv-close { width: 44px; height: 44px; }
+  .rv-h:has(> .rv-acts) { margin-top: -10px; } .rv-rm { min-width: 44px; min-height: 44px; padding: 0 10px; }
+  .rv-sh { margin-bottom: 12px; }
+  .bar .chgbtn { padding: 13px 0; margin: -13px 0; }
+}
+.sheet { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: none; z-index: 6; }
+.sheet.show { display: block; }
+.sheet .pane { position: absolute; right: 0; top: 0; bottom: 0; width: min(640px, 100%); background: var(--surface); border-left: 1px solid var(--line); padding: 20px 22px; overflow: auto; }
+.sheet h2 { margin: 0 0 10px; font: 800 22px var(--display); }
+.sheet textarea { width: 100%; min-height: 280px; font: 12.5px/1.5 var(--mono); padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); }
+.sheet .row { display: flex; gap: 10px; align-items: center; margin: 10px 0; flex-wrap: wrap; }
+.fade { animation: fade .25s ease both; } @keyframes fade { from { opacity: .3; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .fade { animation: none; } }
+@media (max-width: 860px) {
+  .ov::after, .diag::after { display: block; }
+  .io { grid-template-columns: minmax(0, 1fr); } .grid2 { grid-template-columns: minmax(0, 1fr); }
+  .detail { padding: 18px 16px 22px; } .node { max-width: none; } .optd dl { grid-template-columns: 1fr; }
+}
+
+/* folded sections */
+details.fold > summary { display: flex; gap: 14px; align-items: baseline; flex-wrap: wrap; cursor: pointer; list-style: none; padding: 12px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+details.fold > summary::-webkit-details-marker { display: none; }
+details.fold > summary::before { content: '+'; font: 700 16px var(--mono); color: var(--accent); width: 12px; }
+details.fold[open] > summary::before { content: '−'; }
+details.fold > summary:hover { border-color: var(--accent); }
+details.fold > summary h2.sec, details.fold > summary h3 { margin: 0; font-size: 18px; }
+details.fold > summary .sum { color: var(--muted); font-size: 14.5px; }
+details.fold[open] > summary { margin-bottom: 12px; }
+
+/* story: one example followed through the map */
+.story { margin-top: 18px; max-width: 880px; }
+.story .lead { font-size: 17.5px; margin: 0 0 10px; }
+.story ol { list-style: none; margin: 0; padding: 0; display: grid; border-top: 1px solid var(--line); }
+.step { display: grid; grid-template-columns: 170px minmax(0, 1fr) auto; gap: 14px; align-items: baseline; width: 100%; text-align: left; font: inherit; color: var(--fg); background: none; border: 0; border-bottom: 1px solid var(--line); padding: 10px 12px; cursor: pointer; }
+.step b { font: 700 15px var(--display); }
+.step i { font: 600 12.5px var(--body); color: var(--accent); opacity: 0; }
+.step:hover, .step.on { background: var(--surface); } .step:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.step.on b { color: var(--accent); }
+.step:hover i, .step:focus-visible i, .step.on i { opacity: 1; }
+@media (max-width: 700px) { .step { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
+@media (max-width: 640px) {
+  /* two rows: the state line on top, the buttons under it (the changes on the left, Review and the action on the right) */
+  .bar { gap: 4px 8px; padding: 8px max(12px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); flex-wrap: wrap; }
+  .bar .btn { padding: 0 14px; font-size: 14px; } .bar .acts { gap: 8px; }
+  .bar .state { display: contents; } .bar .st { order: -1; flex: 1 1 100%; font-size: 13px; line-height: 1.35; }
+  .bar .chgs { display: flex; align-items: center; min-height: 44px; } .bar .cdot { display: none; }
+  .bar .state .bn { display: none; }   /* the Review button carries the count on a phone */
+  .bar .chgbtn { min-height: 44px; padding: 0 6px 0 0; margin: 0; }   /* a tap target of 44px */
+  .bar .st a { display: inline-block; padding: 8px 0 4px; margin: -8px 0 -4px; }   /* a link in the line: as tall as the row allows */
+  .review { width: 100%; border-left: 0; } html.rv-open { overflow: hidden; }   /* the drawer is the whole screen: the page under it does not scroll */
+  .fitbtn + :not(.big) .chg-dot { r: 16px; stroke-width: 5; }
+  /* a phone shows the mockup at the full width of the screen: the card bleeds to the edges, one toolbar row */
+  /* a diagram fits the width, with box titles only, until the person enlarges it */
+  .fitbtn { display: block; margin: 10px 12px 0 auto; font: 600 12.5px var(--body); color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 99px; padding: 5px 12px; cursor: pointer; }
+  .stage:has(> #overview:not([hidden])) { margin: 0 -18px; border-radius: 0; border-left: 0; border-right: 0; }
+  .fitbtn + .ov:not(.big) svg, .fitbtn + .diag:not(.big) svg { min-width: 0; }
+  .fitbtn + .ov:not(.big)::after, .fitbtn + .diag:not(.big)::after { display: none; }
+  .fitbtn + :not(.big) .nd:has(.tf) .t, .fitbtn + :not(.big) .nd:has(.tf) .m, .fitbtn + :not(.big) .nd:has(.tf) .zoom { display: none; }
+  .fitbtn + :not(.big) .nd .tf { display: block; }
+  /* a table becomes one block for each row, each cell under its column name */
+  .deftable.stack, .deftable.stack tbody, .deftable.stack tr, .deftable.stack td { display: block; }
+  .deftable.stack tr:has(> th) { display: none; }
+  .deftable.stack tr { padding: 12px 14px; border-bottom: 1px solid var(--line); } .deftable.stack tr:last-child { border-bottom: 0; }
+  .deftable.stack td { border: 0; padding: 0 0 8px; } .deftable.stack td:last-child { padding-bottom: 0; }
+  .deftable.stack td[data-l]::before { content: attr(data-l); display: block; font: 600 10.5px var(--mono); letter-spacing: .07em; text-transform: uppercase; color: var(--muted); margin-bottom: 1px; }
+  /* the fold marker stays beside the title; the summary goes under it */
+  details.fold > summary { display: grid; grid-template-columns: 12px minmax(0, 1fr); gap: 2px 12px; }
+  details.fold > summary .sum, details.fold > summary .chg-tag { grid-column: 2; } details.fold > summary .chg-tag { justify-self: start; }
+  /* the zoom puts Back first */
+  .dt-head { flex-direction: column-reverse; gap: 8px; } .dt-actions { width: 100%; }
+  .card:has(> .dwrap) { margin: 0 -18px; padding: 0; border-radius: 0; border-left: 0; border-right: 0; }
+  .dbar { flex-wrap: nowrap; padding: 0 12px; margin: 12px 0 10px; }
+  .dbar .seg[data-seg="w"] { display: none; }
+  .dbar .seg[data-seg="opt"] { flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .opt, .optd .use { min-height: 44px; } .optd .oth textarea { font-size: 16px; }   /* a tap target of 44px, and no zoom when a phone focuses the field */
+  .seg button, .dfull { flex: none; white-space: nowrap; font-size: 12.5px; padding: 6px 10px; }
+  .dfull { margin-left: auto; }
+  .dwrap { border-radius: 0; border-left: 0; border-right: 0; border-bottom: 0; }
+  .card iframe.design { height: 72vh; height: 72svh; min-height: 440px; max-width: none !important; }
+  .card.full { padding: 0; margin: 0; } .card.full .dbar { margin-top: 10px; }
+}
+/* a read-only page (the reviewer's brief) has no bar and no comment tools */
+.readonly .bar,.readonly .qbar,.readonly .qpop,.readonly .chgrail,.readonly .review{display:none !important}
+
+</style>
+</head><body>
+<script id="plan">
+window.PLAN = {"title":"Link previews in their own worker","status":{"badge":"open","text":"1 decision open"},"opening":"PostBox fetches a link preview inside the request that saves a message, so a slow site makes Send slow.\nThis page is the design for a preview worker that fetches the preview after the message is saved.","done":"Send answers at once for a message with a link, and the preview shows when it is ready.","retired":[],"blocks":[{"kind":"today","title":"Today, Send waits for the preview","sub":"The API fetches the preview before it answers.","label":"The parts this design changes","items":["The messages route calls the preview fetcher before it answers (\u003ccode>server/src/messages/routes.ts\u003c/code>).","The fetcher stores the result in the \u003ccode>previews\u003c/code> table (\u003ccode>server/src/previews/fetch.ts\u003c/code>)."]},{"kind":"map","title":"After: a worker fetches the preview","sub":"The API saves the message and puts its links on a queue.","legend":[["code","plain code"],["data","data in / out"]],"root":"map","nodes":{"map":{"title":"Overview","view":{"type":"diagram","viewBox":"0 0 1000 200","label":"Link previews: overview","boxes":[{"node":"api","x":20,"y":50,"w":220,"h":100},{"node":"worker","x":390,"y":50,"w":220,"h":100},{"node":"store","x":760,"y":50,"w":220,"h":100}],"svg":"\u003cpath d=\"M240 100 H388\" class=\"arrow\" marker-end=\"url(#ah)\"/>\n\u003ctext x=\"314\" y=\"88\" text-anchor=\"middle\" class=\"m\" font-size=\"11\">saved message\u003c/text>\n\u003cpath d=\"M610 100 H758\" class=\"arrow\" marker-end=\"url(#ah)\"/>\n\u003ctext x=\"684\" y=\"88\" text-anchor=\"middle\" class=\"m\" font-size=\"11\">preview\u003c/text>\n"}},"api":{"title":"1 · The API","cls":"code","sub":"saves, then answers","one":"The API writes the message, puts its links on a queue and answers. It does not fetch."},"worker":{"title":"2 · The preview worker","cls":"code","sub":"new","one":"The worker takes a link from the queue, fetches the preview with the fetcher that exists, and stores it."},"store":{"title":"3 · The previews table","cls":"data","sub":"no change to its shape","one":"The message shows the preview when the table has it."}}},{"kind":"decisions","title":"One decision is yours","settled":[{"decision":"The worker uses the fetcher as it is.","from":"A new fetcher gives nothing to this change.","considered":"Write the fetcher again for the worker."}],"open":[{"id":"before","title":"What the reader sees before the preview is ready","context":"\u003cb>Problem.\u003c/b> A message can show before its preview is there. \u003cb>Why now:\u003c/b> the answer sets what the client must draw. \u003cb>Known:\u003c/b> a fetch can fail, and then no preview comes. \u003cb>Affected:\u003c/b> every person who reads a message with a link.","options":[{"label":"A · Nothing, then the preview","how":"The message shows the plain link, and the preview shows on the next load.","gains":"No new state in the client.","costs":"The preview comes late.","effort":"Low.","reversible":"Yes."},{"label":"B · A placeholder card","how":"The message shows an empty card until the preview comes.","gains":"The layout does not move.","costs":"One more state in the client, and a card that stays empty when the fetch fails.","effort":"Medium.","reversible":"Yes."}]}]},{"kind":"scope","title":"What this design leaves out","outside":["A change to what a preview shows.","Previews for messages sent before this change."]}]};
+</script>
+
+<script>
+/* visual-plan runtime. Renders window.PLAN: opening, blocks (core, and folded extras), the map as a node
+   tree of depth 3 with zoom and its story, decisions with option panels, comments, and the Respond sheet. No dependencies. */
+(function () {
+  'use strict';
+  var P = null;
+
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function tag(cls, text, p) { return '<span class="tag ' + esc(cls) + '"' + pa(p) + '>' + esc(text || cls) + '</span>'; }
+  // Every text on the page that comes from one plan field carries the path of that field: data-p="blocks[1].nodes.api.one".
+  function pa(p) { return p ? ' data-p="' + esc(p) + '"' : ''; }
+  function pk(base, k) { return /^[A-Za-z_$][\w$]*$/.test(k) ? (base ? base + '.' + k : k) : base + '["' + String(k).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"]'; }
+  function sp(p, html) { return p && html ? '<span' + pa(p) + '>' + html + '</span>' : html; }
+  function el(html) { var t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; }
+  var store = { picks: {}, other: {}, comments: {}, struck: {}, quotes: [], edits: {}, sent: {} };
+  function save() { try { localStorage.setItem('visual-plan:' + P.title, JSON.stringify(store)); } catch (e) {} }
+
+  /* ---------- blocks ---------- */
+  var KIND_TITLES = { today: 'Today', design: 'Design reference', map: 'Map', terms: 'Terms', traces: 'Traces', constraints: 'Constraints', data: 'Data models', decisions: 'Decisions', risks: 'Risks, and what changes for a reader', scope: 'Not in this plan', reused: 'Reused', section: '' };
+  var TOC_TITLES = { today: 'Today', design: 'Design', map: 'Map', terms: 'Terms', traces: 'Traces', constraints: 'Constraints', data: 'Data models', decisions: 'Decisions', risks: 'Risks', scope: 'Not in this plan', reused: 'Reused' };
+
+  var FOLDED = { terms: 1, traces: 1, constraints: 1, data: 1, risks: 1, reused: 1 };
+  // A part of the page carries its key (data-c) and the label the response names it by (data-label).
+  function ca(key, label) { return ' data-c="' + esc(key) + '" data-label="' + esc(label || key) + '"'; }
+  function card(key, inner, label) { return '<div class="card"' + ca(key, label || strip(inner).slice(0, 60)) + '>' + inner + '</div>'; }
+  function strip(h) { var t = document.createElement('div'); t.innerHTML = h; return (t.textContent || '').replace(/\s+/g, ' ').trim(); }
+  function list(items, p) { return '<ul>' + items.map(function (i, n) { return '<li' + (p ? pa(p + '[' + n + ']') : '') + '>' + nl(i) + '</li>'; }).join('') + '</ul>'; }
+  // A newline the author writes in a text field is a line break on the page. Not inside <pre> or <svg>, and not
+  // next to a block tag, so HTML written over several lines renders as before.
+  var BLOCKTAG = '(?:p|div|ul|ol|li|table|tr|td|th|dl|dt|dd|h[1-6]|section|pre|br|tbody|thead|tfoot|caption|blockquote|details|summary|figure|hr)\\b';
+  var AFTER_BLOCK = new RegExp('(<\\/?' + BLOCKTAG + '[^>]*>)(?:<br>)+', 'gi'), BEFORE_BLOCK = new RegExp('(?:<br>)+(?=<\\/?' + BLOCKTAG + ')', 'gi');
+  function nl(s) {
+    if (s == null) return '';
+    return String(s).split(/(<pre[\s\S]*?<\/pre>|<svg[\s\S]*?<\/svg>)/i).map(function (part, i) {
+      return i % 2 ? part : part.replace(/[ \t]*\n[ \t]*/g, '<br>').replace(AFTER_BLOCK, '$1').replace(BEFORE_BLOCK, '');
+    }).join('').replace(/^(?:<br>)+|(?:<br>)+$/g, '');
+  }
+
+  function renderBlock(b, i) {
+    var id = b.id || b.kind + (b.kind === 'section' ? i : '');
+    var title = b.title || KIND_TITLES[b.kind] || '';
+    var fold = b.fold != null ? b.fold : !!FOLDED[b.kind] && P.profile !== 'explainer';
+    var count = (b.rows || b.cards || b.items || b.risks || []).length;
+    var bp = 'blocks[' + i + ']', tp = b.title ? pa(bp + '.title') : '';
+    var h = '<section class="block" id="' + esc(id) + '">' + (fold ? '<details class="fold"><summary><h2 class="sec"' + tp + '>' + title + '</h2><span class="sum"' + (b.summary ? pa(bp + '.summary') : '') + '>' + (b.summary || (count ? count + ' inside' : '')) + '</span></summary>' : (title ? '<h2 class="sec"' + tp + '>' + title + '</h2>' : '')) + (b.sub ? '<p class="sub"' + pa(bp + '.sub') + '>' + nl(b.sub) + '</p>' : '');
+    switch (b.kind) {
+      case 'today':
+        h += '<details class="fold"><summary><h3' + (b.label ? pa(bp + '.label') : '') + '>' + esc(b.label || 'How it works today') + '</h3><span class="sum">' + b.items.length + ' places in the code</span></summary>' + card(id, list(b.items, bp + '.items'), 'How it works today') + '</details>';
+        break;
+      case 'map':
+        h += '<div class="crumbs" id="crumbs"></div><div class="stage"><div id="overview"><button type="button" class="fitbtn" aria-pressed="false">Enlarge</button><div class="ov" data-scroll="scroll sideways →"></div><div class="hint">' +
+             (b.legend || []).map(function (k, j) { return '<span class="key"><i class="' + esc(k[0]) + '"></i>' + sp(bp + '.legend[' + j + '][1]', esc(k[1])) + '</span>'; }).join('') +
+             '<span class="how">Click a box to zoom in.</span>' + (b.note ? '<span' + pa(bp + '.note') + '>' + nl(b.note) + '</span>' : '') + '</div></div><div class="detail" id="detail" hidden></div></div>' +
+             (b.story ? '<div class="story">' + (b.story.lead ? '<p class="lead"' + pa(bp + '.story.lead') + '>' + nl(b.story.lead) + '</p>' : '') + '<ol>' + b.story.steps.map(function (st, j) { return '<li><button type="button" class="step" data-go="' + esc(st.node) + '"><b' + pa(np(st.node) + '.title') + '>' + esc(N[st.node].title) + '</b><span' + pa(bp + '.story.steps[' + j + '].text') + '>' + nl(st.text) + '</span><i>zoom in →</i></button></li>'; }).join('') + '</ol></div>' :
+             b.walkthrough ? '<p class="sub" style="margin-top:10px"><b>In two lines:</b> ' + sp(bp + '.walkthrough', nl(b.walkthrough)) + '</p>' : '');
+        break;
+      case 'terms':
+        h += '<div class="termflow">' + (b.cards || []).map(function (c, j) {
+          return (j ? '<span class="sep" aria-hidden="true">→</span>' : '') + '<div class="tcard"' + ca(id + '/term/' + j, c.term) + '><span class="term ' + esc(c.cls || 'car') + '"' + pa(bp + '.cards[' + j + '].term') + '>' + esc(c.term) + '</span><b class="tt"' + pa(bp + '.cards[' + j + '].title') + '>' + c.title + '</b><p' + pa(bp + '.cards[' + j + '].text') + '>' + nl(c.text) + '</p>' + (c.example ? '<p class="ex"' + pa(bp + '.cards[' + j + '].example') + '>' + nl(c.example) + '</p>' : '') + '</div>';
+        }).join('') + '</div>';
+        if (b.extra && b.extra.length) h += '<div class="grid2" style="margin-top:14px">' + b.extra.map(function (x, j) { return card(id + '/' + j, '<h3' + pa(bp + '.extra[' + j + '].title') + '>' + x.title + '</h3><p' + pa(bp + '.extra[' + j + '].html') + '>' + nl(x.html) + '</p>', strip(x.title)); }).join('') + '</div>';
+        break;
+      case 'traces':
+        if (b.calls) h += renderCalls(b.calls, id + '/calls'); // a trace can be cards alone
+        if (b.cards && b.cards.length) h += '<div class="grid2"' + (b.calls ? ' style="margin-top:14px"' : '') + '>' + b.cards.map(function (c, j) { return card(id + '/' + j, '<h3>' + (c.badge ? tag(c.badge) : '') + sp(bp + '.cards[' + j + '].title', c.title) + '</h3><p' + pa(bp + '.cards[' + j + '].html') + '>' + nl(c.html) + '</p>', strip(c.title)); }).join('') + '</div>';
+        break;
+      case 'constraints':
+        h += '<div class="tblwrap"><table class="deftable"><tr><th style="width:34%">Constraint</th><th style="width:20%">Applied by</th><th>Keep, or flag</th></tr>' +
+             b.rows.map(function (r, k) { return '<tr' + ca(id + '/row/' + k, strip(r.value)) + '><td' + pa(bp + '.rows[' + k + '].value') + '>' + nl(r.value) + '</td><td' + pa(bp + '.rows[' + k + '].by') + '>' + nl(r.by) + '</td><td>' + (r.badge ? tag(r.badge) : '') + sp(bp + '.rows[' + k + '].text', nl(r.text)) + '</td></tr>'; }).join('') + '</table></div>';
+        break;
+      case 'data':
+        h += '<div class="grid2">' + b.cards.map(function (c, j) { return card(id + '/' + j, '<h3>' + (c.badge ? tag(c.badge) : '') + sp(bp + '.cards[' + j + '].title', c.title) + '</h3>' + sp(bp + '.cards[' + j + '].html', nl(c.html)), strip(c.title)); }).join('') + '</div>';
+        break;
+      case 'decisions':
+        h += renderDecisions(b, id, bp);
+        break;
+      case 'risks':
+        // either list can be absent: a plan with risks and no reader-visible change writes only risks
+        h += '<div class="grid2">' + (b.risks && b.risks.length ? card(id + '/risks', '<h3>Risks</h3>' + list(b.risks, bp + '.risks'), 'Risks') : '') + (b.changes && b.changes.length ? card(id + '/changes', '<h3>Behaviour changes</h3>' + list(b.changes, bp + '.changes'), 'Behaviour changes') : '') + '</div>';
+        break;
+      case 'scope':
+        h += (b.inside && b.inside.length ? '<div class="grid2">' + card(id + '/in', '<h3>Also in this plan</h3>' + list(b.inside, bp + '.inside'), 'Also in this plan') + card(id + '/out', '<h3>Not in this plan</h3>' + list(b.outside, bp + '.outside'), 'Not in this plan') + '</div>' : card(id + '/out', '<h3>Not in this plan</h3>' + list(b.outside, bp + '.outside'), 'Not in this plan'));
+        break;
+      case 'design':
+        var dopts = b.options && b.options.length ? b.options : [{ label: b.file, srcdoc: b.srcdoc }];
+        h += card(id, '<div class="dbar">' + (dopts.length > 1 ? '<div class="seg" data-seg="opt">' + dopts.map(function (o, k) { return '<button type="button" aria-pressed="' + (k === 0) + '" data-k="' + k + '"' + (b.options && b.options.length ? pa(bp + '.options[' + k + '].label') : '') + '>' + esc(o.label) + '</button>'; }).join('') + '</div>' : '<h3>' + esc(dopts[0].label || '') + '</h3>') +
+             '<div class="seg" data-seg="w">' + [['390px', 'Phone'], ['820px', 'Tablet'], ['', 'Full']].map(function (w) { return '<button type="button" aria-pressed="' + (w[0] === '') + '" data-w="' + w[0] + '">' + w[1] + '</button>'; }).join('') + '</div><button type="button" class="dfull">Full size</button></div>' +
+             '<div class="dwrap" data-b="' + i + '"><iframe class="design" sandbox="allow-scripts allow-forms allow-modals" title="' + esc(b.title || 'Design reference') + '" srcdoc="' + esc(dopts[0].srcdoc || '') + '"></iframe></div>', 'Design reference'); break;
+      case 'reused':
+        h += card(id, list(b.items, bp + '.items'), 'Reused'); break;
+      default:
+        h += '<div class="grid2' + (b.wide ? ' wide' : '') + '">' + (b.cards || []).map(function (c, j) { return card(id + '/' + j, (c.title ? '<h3' + pa(bp + '.cards[' + j + '].title') + '>' + c.title + '</h3>' : '') + sp(bp + '.cards[' + j + '].html', nl(c.html)), strip(c.title || '')); }).join('') + '</div>';
+    }
+    return h + (fold ? '</details>' : '') + '</section>';
+  }
+
+  /* ---------- calls ---------- */
+  function renderCalls(text, key) {
+    var lines = String(text || '').split('\n').filter(function (l) { return l.trim(); });
+    var marked = lines.some(function (l) { return /^[+~*] /.test(l); });
+    var h = '<div class="calls" data-key="' + esc(key) + '">';
+    if (marked) h += '<div class="cl-head"><span class="k"><i style="background:var(--code-soft);color:var(--code)">+</i>new</span><span class="k"><i style="background:var(--warn-soft);color:var(--warn)">~</i>changed</span><span class="k"><i style="background:var(--ai-soft);color:var(--ai)">*</i>an agent</span><span>click the rail to strike a row</span></div>';
+    else h += '<div class="cl-head"><span>one call per line · click the rail to strike a row</span></div>';
+    h += '<div class="cl-rows' + (marked ? '' : ' norail') + '">';
+    lines.forEach(function (line, i) {
+      var mark = marked ? line.charAt(0) : ' ', rest = marked ? line.slice(2) : line;
+      var depth = (rest.match(/^ */) || [''])[0].length / 2; rest = rest.trim();
+      var loc = '', note = '', at = rest.indexOf(' @ '); if (at >= 0) { loc = rest.slice(at + 3); rest = rest.slice(0, at); }
+      var dd = rest.indexOf(' -- '); if (dd >= 0) { note = rest.slice(dd + 4); rest = rest.slice(0, dd); }
+      var cls = mark === '+' ? 'm-add' : mark === '~' ? 'm-mod' : mark === '*' ? 'm-ai' : 'm-ctx';
+      var rk = key + '#' + i, struck = store.struck[rk] ? ' struck' + (sentId('s:' + rk) ? ' sent' : '') : '';
+      var guides = ''; for (var d = 0; d < depth; d++) guides += '│  ';
+      h += '<div class="cl-row ' + cls + struck + '" data-row="' + esc(rk) + '" data-name="' + esc(rest) + '"><span class="cl-rail" title="Strike this row">' + (mark.trim() || '') + '</span><span class="cl-tg">' + guides + '</span><span class="cl-nm">' + esc(rest) + '</span>' + (note ? '<span class="cl-note">' + esc(note) + '</span>' : '') + (loc ? '<span class="cl-loc">' + esc(loc) + '</span>' : '') + '</div>';
+    });
+    return h + '</div></div>';
+  }
+
+  /* ---------- decisions ---------- */
+  function renderDecisions(b, id, bp) {
+    var h = '';
+    if (b.settled && b.settled.length) {
+      h += '<details class="fold"' + (P.readonly ? ' open' : '') + '><summary><h3 class="openhead">' + tag('settled') + b.settled.length + ' decisions taken</h3><span class="sum">what each follows from, and what was considered</span></summary><div class="tblwrap"><table class="deftable"><tr><th style="width:38%">Decision</th><th style="width:26%">Follows from</th><th>Considered</th></tr>' +
+           b.settled.map(function (r, k) { return '<tr' + ca(id + '/settled/' + k, strip(r.decision).slice(0, 60)) + '><td' + pa(bp + '.settled[' + k + '].decision') + '>' + nl(r.decision) + '</td><td' + pa(bp + '.settled[' + k + '].from') + '>' + nl(r.from) + '</td><td' + (nl(r.considered) ? pa(bp + '.settled[' + k + '].considered') : '') + '>' + (nl(r.considered) || '—') + '</td></tr>'; }).join('') + '</table></div></details>';
+    }
+    if (b.open && b.open.length) {
+      h += '<h3 class="openhead">Open decisions · ' + b.open.length + '</h3><p class="sub">Click an option to see its details. Press <b>Choose</b> to answer. The first option is the recommendation.</p>';
+      b.open.forEach(function (d, n) {
+        var pick = store.picks[d.id], op = bp + '.open[' + n + ']';
+        h += '<div class="dec" id="d-' + esc(d.id) + '" data-dec="' + esc(d.id) + '"' + ca('decision/' + d.id, 'Decision ' + (n + 1) + ' · ' + strip(d.title)) + '><h3>' + tag(pick != null ? 'answered' : 'open') + (n + 1) + ' · ' + sp(op + '.title', d.title) + '</h3><p class="ctx"' + pa(op + '.context') + '>' + nl(d.context).replace(/(?:\s|<br>)*<b>(Why now|Known|Affected)/g, '<br><b>$1') + '</p><div class="opts">';
+        d.options.forEach(function (o, i) {
+          var chosen = pick === i, oo = op + '.options[' + i + ']';
+          h += '<button type="button" class="opt" data-i="' + i + '" aria-expanded="' + (i === 0 && pick == null) + '">' + (i === 0 ? tag('recommended') : '') + sp(oo + '.label', o.label) + (chosen ? '<span class="pick">✓ your answer</span>' : '') + '</button>' +
+               '<div class="optd' + ((i === 0 && pick == null) || chosen ? ' show' : '') + '"><dl><dt>How</dt><dd' + pa(oo + '.how') + '>' + nl(o.how) + '</dd><dt>Gains</dt><dd' + pa(oo + '.gains') + '>' + nl(o.gains) + '</dd><dt>Costs</dt><dd' + pa(oo + '.costs') + '>' + nl(o.costs) + '</dd><dt>Effort / risk</dt><dd' + pa(oo + '.effort') + '>' + nl(o.effort) + '</dd><dt>Reversible?</dt><dd' + pa(oo + '.reversible') + '>' + nl(o.reversible) + '</dd></dl><button type="button" class="btn choose" data-i="' + i + '">' + (chosen ? 'Chosen · undo' : 'Choose this option') + '</button></div>';
+        });
+        h += '<button type="button" class="opt other" data-i="other" aria-expanded="' + (pick === 'other') + '">Other…' + (pick === 'other' ? '<span class="pick">✓ your answer</span>' : '') + '</button>' +
+             '<div class="optd' + (pick === 'other' ? ' show' : '') + '"><label class="oth">Your own answer<textarea rows="3" aria-label="Your own answer to decision ' + (n + 1) + '">' + esc(pick === 'other' ? store.other[d.id] : '') + '</textarea></label><button type="button" class="btn use">' + (pick === 'other' ? 'Chosen · undo' : 'Use this answer') + '</button></div>';
+        h += '</div></div>';
+      });
+    } else if (!b.settled || !b.settled.length) {
+      h += '<p class="sub">No decisions.</p>';
+    }
+    return h;
+  }
+
+  /* ---------- map and nodes ---------- */
+  var mapBlock = null, mapPath = '', N = {}, parentOf = {}, current = null, decBlock = null, openDecs = [];
+  function init() {
+    try { var saved = localStorage.getItem('visual-plan:' + P.title); if (saved) store = JSON.parse(saved); } catch (e) {}
+    ['picks', 'other', 'comments', 'struck', 'edits', 'sent'].forEach(function (k) { if (!store[k] || typeof store[k] !== 'object') store[k] = {}; });
+    Object.keys(store.picks).forEach(function (k) { if (store.picks[k] === 'other' && !store.other[k]) delete store.picks[k]; });   // an Other answer is its text
+    store.quotes = (store.quotes || []).filter(function (q) { return q && q.quote && q.id; });
+    P.blocks.forEach(function (b, i) { blockIds[b.id || b.kind + (b.kind === 'section' ? i : '')] = i; });
+    mapBlock = P.blocks.filter(function (b) { return b.kind === 'map'; })[0];
+    N = mapBlock ? mapBlock.nodes : {};
+    mapPath = mapBlock ? 'blocks[' + P.blocks.indexOf(mapBlock) + '].nodes' : '';
+    if (mapBlock) Object.keys(N).forEach(function (id) {
+      var n = N[id];
+      Object.keys(n.children || {}).forEach(function (k) { parentOf[n.children[k]] = id; });
+      if (n.view && n.view.type === 'diagram') {
+        ((n.view.svg || '').match(/data-go="([^"]+)"/g) || []).forEach(function (m) { parentOf[m.slice(9, -1)] = id; });
+        (n.view.boxes || []).forEach(function (b) { if (b.node) parentOf[b.node] = id; });
+      }
+    });
+    decBlock = P.blocks.filter(function (b) { return b.kind === 'decisions'; })[0];
+    openDecs = decBlock && decBlock.open ? decBlock.open : [];
+    orderPlan();
+    loadBase();
+  }
+
+  function np(id) { return pk(mapPath, id); }
+  function partsHtml(view, vp) {
+    var h = '<div class="flow">';
+    view.parts.forEach(function (p, i) {
+      if (i) h += '<span class="sep" aria-hidden="true">→</span>';
+      h += '<button type="button" class="node ' + esc(p[0]) + '" data-n="' + esc(p[1]) + '" aria-pressed="false"><b' + pa(vp + '.parts[' + i + '][1]') + '>' + esc(p[1]) + '</b><small' + (p[2] ? pa(vp + '.parts[' + i + '][2]') : '') + '>' + esc(p[2] || '') + '</small></button>';
+    });
+    return h + '</div>';
+  }
+  function machineHtml(view, vp) {
+    var h = '<div class="machine">';
+    (view.grid || [view.states.map(function (s) { return s[0]; })]).forEach(function (row) {
+      h += '<div class="mgrid" style="grid-template-columns:repeat(' + row.length + ',minmax(0,1fr))">';
+      row.forEach(function (sid) { var st = view.states.filter(function (s) { return s[0] === sid; })[0], si = view.states.indexOf(st); h += st ? '<button type="button" class="mstate" data-n="' + esc(sid) + '"><b' + pa(vp + '.states[' + si + '][0]') + '>' + esc(sid) + '</b>' + sp(vp + '.states[' + si + '][1]', esc(st[1])) + '</button>' : '<span></span>'; });
+      h += '</div>';
+    });
+    h += '<ul class="marrows">' + (view.arrows || []).map(function (a, ai) { return '<li data-from="' + esc(a[0]) + '">' + sp(vp + '.arrows[' + ai + '][0]', esc(a[0])) + ' → ' + sp(vp + '.arrows[' + ai + '][1]', esc(a[1])) + (a[2] ? ' : ' + sp(vp + '.arrows[' + ai + '][2]', esc(a[2])) : '') + '</li>'; }).join('') + '</ul></div>';
+    return h;
+  }
+  function tableHtml(view, vp) {
+    return '<div class="tblwrap"><table class="deftable"><tr>' + view.columns.map(function (c, ci) { return '<th' + pa(vp + '.columns[' + ci + ']') + '>' + c + '</th>'; }).join('') + '</tr>' + view.rows.map(function (r, ri) { return '<tr>' + r.map(function (c, ci) { return '<td' + pa(vp + '.rows[' + ri + '][' + ci + ']') + '>' + nl(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table></div>';
+  }
+  function fitTitle(title, w, h) {
+    var words = String(title).replace(/ ([·:—-])(?= |$)/g, '\u00a0$1').split(/ +/), best = { lines: [title], size: Math.min(w * 0.88 / (title.length * 0.6), h * 0.46) };
+    for (var k = 1; k < words.length; k++) {
+      var a = words.slice(0, k).join(' '), c = words.slice(k).join(' '), size = Math.min(w * 0.88 / (Math.max(a.length, c.length) * 0.6), h * 0.34);
+      if (size > best.size) best = { lines: [a, c], size: size };
+    }
+    best.size = Math.min(best.size, 36); return best;
+  }
+  function boxSvg(b, node, vp, k) {
+    var cls = b.cls || (node && node.cls) || 'code', title = b.title || (node ? node.title : b.part) || '', sub = b.sub != null ? b.sub : (node && node.sub) || '';
+    var subs = String(sub).split('\n').filter(Boolean), w = b.w || 150, h = b.h || (subs.length > 1 ? 96 : 72);
+    var titleY = subs.length ? b.y + Math.max(24, (h - 15 * subs.length - 4) / 2 + 8) : b.y + h / 2 + 5;
+    var bq = vp + '.boxes[' + k + ']', tq = pa(title ? (b.title ? bq + '.title' : node ? np(b.node) + '.title' : bq + '.part') : ''), sq = pa(b.sub != null ? bq + '.sub' : node && node.sub ? np(b.node) + '.sub' : '');
+    var attr = b.node ? ' data-go="' + esc(b.node) + '"' : ' data-n="' + esc(b.part) + '"';
+    var g = '<g class="nd"' + attr + ' tabindex="0" role="button" aria-label="' + esc(b.node ? 'Open: ' + title : title) + '">';
+    g += '<rect class="' + esc(cls) + '" x="' + b.x + '" y="' + b.y + '" width="' + w + '" height="' + h + '" rx="12"' + (b.dashed ? ' stroke-dasharray="6 4"' : '') + '/>';
+    g += '<text x="' + (b.x + w / 2) + '" y="' + titleY + '" text-anchor="middle" class="t"' + tq + ' font-weight="700" font-size="15">' + esc(title) + '</text>';
+    subs.forEach(function (line, i) { g += '<text x="' + (b.x + w / 2) + '" y="' + (titleY + 19 + i * 15) + '" text-anchor="middle" class="m"' + (subs.length === 1 ? sq : '') + ' font-size="12">' + esc(line) + '</text>'; });
+    var ft = fitTitle(title, w, h), fy = b.y + h / 2 + ft.size * 0.35 - (ft.lines.length - 1) * ft.size * 0.55;
+    g += '<text class="tf"' + (ft.lines.length === 1 ? tq : '') + ' text-anchor="middle" font-weight="700" font-size="' + ft.size.toFixed(1) + '">' + ft.lines.map(function (l, k) { return '<tspan x="' + (b.x + w / 2) + '" y="' + (fy + k * ft.size * 1.1).toFixed(1) + '">' + esc(l) + '</tspan>'; }).join('') + '</text>';
+    if (b.node) g += '<text x="' + (b.x + w - 8) + '" y="' + (b.y + 14) + '" text-anchor="end" class="zoom">+</text>';
+    return g + '</g>';
+  }
+  var markerSeq = 0;
+  function diagramSvg(view, vp) {
+    var mid = 'ah-' + (++markerSeq);
+    if (!view.boxes) return String(view.svg).replace(/id="ah"/g, 'id="' + mid + '"').replace(/url\(#ah\)/g, 'url(#' + mid + ')');
+    var inner = String(view.svg || '').replace(/url\(#ah\)/g, 'url(#' + mid + ')') + view.boxes.map(function (b, k) { return boxSvg(b, b.node ? N[b.node] : null, vp, k); }).join('');
+    return '<svg viewBox="' + esc(view.viewBox || '0 0 1000 400') + '" role="img" aria-label="' + esc(view.label || 'diagram') + '"><defs><marker id="' + mid + '" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="arrowhead"/></marker></defs>' + inner + '</svg>';
+  }
+  function viewHtml(view, key, vp) {
+    if (!view) return '';
+    if (view.type === 'diagram') return '<button type="button" class="fitbtn" aria-pressed="false">Enlarge</button><div class="diag" data-scroll="scroll sideways →">' + diagramSvg(view, vp) + '</div>';
+    if (view.type === 'parts') return partsHtml(view, vp);
+    if (view.type === 'calls') return renderCalls(view.text, key);
+    if (view.type === 'machine') return machineHtml(view, vp);
+    if (view.type === 'table') return tableHtml(view, vp);
+    return '';
+  }
+  function portHtml(label, p, dirWord, pp) {
+    return '<div class="port"><h4>' + label + '</h4><ul>' + p.items.map(function (i, n) { return '<li' + pa(pp + '.items[' + n + ']') + '>' + nl(i) + '</li>'; }).join('') + '</ul><div class="meta"><b>' + dirWord + '</b> ' + sp(p.from ? pp + '.from' : p.to ? pp + '.to' : '', nl(p.from || p.to)) + '</div>' + (p.how ? '<div class="meta"><b>How</b> ' + sp(pp + '.how', nl(p.how)) + '</div>' : '') + '</div>';
+  }
+  function siblings(id) { var p = parentOf[id]; return Object.keys(N).filter(function (k) { return parentOf[k] === p && k !== mapBlock.root; }); }
+
+  function renderDetail(id) {
+    if (editing) finishEdit(true);
+    current = id;
+    var c = N[id], nid = np(id), detail = document.getElementById('detail'), h = '';
+    h += '<div class="dt-head"><div><div class="badges">' + (c.badges || []).map(function (b, j) { return '<span class="bdg ' + esc(b[0]) + '">' + (b[1] ? '<b' + pa(nid + '.badges[' + j + '][1]') + '>' + esc(b[1]) + '</b>' : '') + sp(nid + '.badges[' + j + '][2]', esc(b[2])) + '</span>'; }).join('') + '</div>';
+    h += '<h2' + pa(nid + '.title') + '>' + esc(c.title) + '</h2></div><div class="dt-actions"><button class="btn" type="button" data-back>← Back</button></div></div>';
+    if (c.one) h += '<p class="one"' + pa(nid + '.one') + '>' + nl(c.one) + '</p>';
+    var hasPorts = c['in'] || c.out;
+    h += '<div class="io' + (hasPorts ? '' : ' noports') + '">' + (c['in'] ? portHtml('Input', c['in'], 'From', nid + '.in') : '') +
+         '<div class="inside"><div class="cap">Inside · click a part to read about it</div>' + viewHtml(c.view, 'node/' + id, nid + '.view') + '<div class="note" id="note" hidden></div></div>' +
+         (c.out ? portHtml('Output', c.out, 'To', nid + '.out') : '') + '</div>';
+    if (c.example) h += '<div class="cols"><div><div class="lbl"' + (c.exampleLabel ? pa(nid + '.exampleLabel') : '') + '>' + esc(c.exampleLabel || 'Example') + '</div><div class="box"><pre' + pa(nid + '.example') + '>' + esc(c.example) + '</pre></div></div></div>';
+    var sib = siblings(id), i = sib.indexOf(id);
+    if (sib.length > 1) { var prev = sib[(i - 1 + sib.length) % sib.length], next = sib[(i + 1) % sib.length]; h += '<div class="nav"><button type="button" class="btn" data-go="' + esc(prev) + '">← ' + sp(np(prev) + '.title', esc(N[prev].title)) + '</button><button type="button" class="btn" data-go="' + esc(next) + '">' + sp(np(next) + '.title', esc(N[next].title)) + ' →</button></div>'; }
+    detail.innerHTML = h; detail.setAttribute('data-c', 'node/' + id); detail.setAttribute('data-label', strip(c.title) || 'node/' + id);
+    var note = detail.querySelector('#note');
+    function show(name) {
+      detail.querySelectorAll('[data-n]').forEach(function (b) { var on = b.getAttribute('data-n') === name; b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.classList.toggle('on', on); });
+      detail.querySelectorAll('.marrows li').forEach(function (li) { li.classList.toggle('on', li.getAttribute('data-from') === name); });
+      var text = (c.notes || {})[name];
+      if (text == null) { note.hidden = true; return; }
+      var child = (c.children || {})[name];
+      if (editing && note.contains(editing.el)) finishEdit(true);
+      note.hidden = false;
+      note.innerHTML = '<b>' + esc(name) + '.</b> ' + sp(pk(nid + '.notes', name), nl(text)) + (child && N[child] ? '<div><button type="button" class="btn go" data-go="' + esc(child) + '">Open: ' + sp(np(child) + '.title', esc(N[child].title)) + ' →</button></div>' : '');
+      bindGo(note); decorate(note);
+    }
+    var first = detail.querySelector('[data-n]');
+    if (first) show(first.getAttribute('data-n'));
+    detail.querySelectorAll('[data-n]').forEach(function (b) { b.onclick = function () { show(b.getAttribute('data-n')); }; });
+    detail.querySelector('[data-back]').onclick = function () { var p = parentOf[id]; if (p && p !== mapBlock.root) openDirect(p); else goHome(); };
+    bindGo(detail); bindCalls(detail); decorate(detail);
+  }
+  function bindGo(root) { root.querySelectorAll('[data-go]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); openDirect(b.getAttribute('data-go')); }; }); }
+  function crumbs(id) {
+    var c = document.getElementById('crumbs'); if (!c) return;
+    var chain = []; var cur = id; while (cur && cur !== mapBlock.root) { chain.unshift(cur); cur = parentOf[cur]; }
+    var h = '<button type="button" data-home' + (N[mapBlock.root].title ? pa(np(mapBlock.root) + '.title') : '') + '>' + esc(N[mapBlock.root].title || 'Overview') + '</button>';
+    chain.forEach(function (k, i) { h += '<span>›</span>' + (i === chain.length - 1 ? '<span' + pa(np(k) + '.title') + '>' + esc(N[k].title) + '</span>' : '<button type="button" data-go="' + esc(k) + '"' + pa(np(k) + '.title') + '>' + esc(N[k].title) + '</button>'); });
+    if (editing && c.contains(editing.el)) finishEdit(true);
+    c.innerHTML = h; c.querySelector('[data-home]').onclick = goHome; bindGo(c); decorate(c);
+  }
+  function markStep(id) {
+    var top = id; while (top && parentOf[top] && parentOf[top] !== mapBlock.root) top = parentOf[top];
+    document.querySelectorAll('.step').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-go') === top); });
+  }
+  function bindStory() {
+    document.querySelectorAll('.step').forEach(function (b) {
+      var box = function () { return document.querySelector('#overview [data-go="' + b.getAttribute('data-go') + '"]'); };
+      b.onmouseenter = b.onfocus = function () { var g = box(); if (g) g.classList.add('on'); };
+      b.onmouseleave = b.onblur = function () { var g = box(); if (g) g.classList.remove('on'); };
+    });
+    document.querySelectorAll('#overview [data-go]').forEach(function (g) {
+      g.onmouseenter = function () { markStep(g.getAttribute('data-go')); };
+      g.onmouseleave = function () { markStep(current); };
+    });
+  }
+  function openDirect(id) {
+    if (!N[id]) return;
+    markStep(id);
+    var ov = document.getElementById('overview'), dt = document.getElementById('detail');
+    ov.hidden = true; dt.hidden = false; renderDetail(id); dt.classList.remove('fade'); void dt.offsetWidth; dt.classList.add('fade');
+    crumbs(id); if (location.hash !== '#' + id) history.replaceState(null, '', '#' + id);
+    var c = document.getElementById('crumbs'); if (c) c.scrollIntoView({ block: 'start' });
+  }
+  function goHome() {
+    if (editing) finishEdit(true);
+    var ov = document.getElementById('overview'), dt = document.getElementById('detail');
+    dt.hidden = true; ov.hidden = false; current = null; markStep(null); crumbs(null); history.replaceState(null, '', location.pathname + location.search);
+  }
+  function renderMap() {
+    if (!mapBlock) return;
+    var root = N[mapBlock.root];
+    var ov = document.querySelector('#overview .ov'); ov.innerHTML = root.view && root.view.type === 'diagram' ? diagramSvg(root.view, np(mapBlock.root) + '.view') : '';
+    ov.querySelectorAll('[data-go]').forEach(function (g) { g.setAttribute('tabindex', '0'); g.setAttribute('role', 'button'); g.onclick = function () { openDirect(g.getAttribute('data-go')); }; g.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDirect(g.getAttribute('data-go')); } }; });
+    crumbs(null);
+  }
+
+  /* ---------- comments, strikes, picks ---------- */
+  function bindCalls(root) {
+    root.querySelectorAll('.cl-rail').forEach(function (r) {
+      r.onclick = function () { var row = r.parentElement, k = row.getAttribute('data-row'); store.struck[k] = store.struck[k] ? '' : row.getAttribute('data-name'); if (!store.struck[k]) delete store.sent['s:' + k]; row.classList.toggle('struck', !!store.struck[k]); save(); if (store.struck[k]) autoOpen(); refresh(); };
+      // a struck row is a mark: its name opens the entry in the review pane
+      r.parentElement.querySelector('.cl-nm').onclick = function () { var row = r.parentElement; if (row.classList.contains('struck')) showEntry('s:' + row.getAttribute('data-row')); };
+    });
+  }
+  function bindDecisions(root) {
+    root.querySelectorAll('.dec').forEach(function (dec) {
+      var id = dec.getAttribute('data-dec');
+      dec.querySelectorAll('.opt').forEach(function (b) {
+        b.onclick = function () {
+          var open = b.getAttribute('aria-expanded') === 'true';
+          dec.querySelectorAll('.opt').forEach(function (o) { o.setAttribute('aria-expanded', 'false'); o.nextElementSibling.classList.remove('show'); });
+          if (!open) { b.setAttribute('aria-expanded', 'true'); b.nextElementSibling.classList.add('show'); }
+        };
+      });
+      // v is an option index, 'other' or null; one place paints every sign of it
+      function paintPick() {
+        var v = store.picks[id], t = dec.querySelector('h3 .tag'), st = v == null ? 'open' : 'answered';
+        dec.querySelectorAll('.opt').forEach(function (o) { var p = o.querySelector('.pick'); if (p) p.remove(); if (String(v) === o.getAttribute('data-i')) o.insertAdjacentHTML('beforeend', '<span class="pick">✓ your answer</span>'); });
+        dec.querySelectorAll('.choose').forEach(function (x) { x.textContent = String(v) === x.getAttribute('data-i') ? 'Chosen · undo' : 'Choose this option'; });
+        use.textContent = v === 'other' ? 'Chosen · undo' : 'Use this answer';
+        if (t) { t.className = 'tag ' + st; t.textContent = st; }
+        refresh();
+      }
+      dec.querySelectorAll('.choose').forEach(function (c) {
+        c.onclick = function () {
+          var i = +c.getAttribute('data-i');
+          if (store.picks[id] === i) delete store.picks[id]; else store.picks[id] = i;
+          delete store.other[id]; ta.value = '';   // a listed option replaces an Other answer
+          save(); paintPick();
+        };
+      });
+      // the reader's own answer: leaving the field, or the button, picks it; no text is no answer
+      var ta = dec.querySelector('.oth textarea'), use = dec.querySelector('.use'), was = null;
+      function takeOther() {
+        var v = ta.value.trim();
+        if (v) { store.picks[id] = 'other'; store.other[id] = v; } else { delete store.other[id]; if (store.picks[id] === 'other') delete store.picks[id]; }
+        save(); paintPick();
+      }
+      ta.onblur = takeOther;
+      use.onpointerdown = function () { was = store.picks[id] === 'other'; };   // the press leaves the field first: it must not undo what it just picked
+      use.onclick = function () {
+        var undo = was != null ? was : store.picks[id] === 'other'; was = null;
+        if (undo) { delete store.picks[id]; delete store.other[id]; ta.value = ''; save(); paintPick(); } else { takeOther(); if (!ta.value.trim()) ta.focus(); }
+      };
+    });
+  }
+
+  // Each cell takes its column name from the header row of its table, so a phone can stack the cells.
+  function labelTables() {
+    document.querySelectorAll('.deftable:not([data-lb])').forEach(function (t) {
+      t.setAttribute('data-lb', '');
+      var rows = t.querySelectorAll('tr'), heads = rows.length ? rows[0].querySelectorAll('th') : [];
+      if (!heads.length) return;
+      t.classList.add('stack');
+      for (var r = 1; r < rows.length; r++) rows[r].querySelectorAll('td').forEach(function (td, k) { var l = heads[k] ? heads[k].textContent.trim() : ''; if (l) td.setAttribute('data-l', l); });
+    });
+  }
+  /* ---------- the review: each thing the reader says stays at its place ---------- */
+  // A reader says four kinds of thing: a pick (a decision), a comment (on a part, or on selected words), an edit
+  // (select words, then type) and a struck call row. Each has one mark at its place, one entry in the review pane
+  // and one line in the response. A field is an element with data-p; its marks are painted from its pristine HTML.
+  var SVGNS = 'http://www.w3.org/2000/svg', editing = null, sheetSnap = [], ORDER = {}, VALS = {}, blockIds = {};
+  var pristine = new WeakMap(), firstHtml = new Map(), firstText = new Map();
+  var WORD = (function () { try { return new RegExp('[\\p{L}\\p{N}\\p{M}_]', 'u'); } catch (e) { return /[A-Za-z0-9_À-ɏͰ-ԯ֐-ۿ]/; } })();
+  var BLOCKEL = /^(P|DIV|UL|OL|LI|TABLE|TBODY|TR|TD|TH|DL|DT|DD|PRE|H[1-6]|BLOCKQUOTE|SECTION|DETAILS|SUMMARY|FIGURE|HR|BR)$/;
+  // a part name or a state id is the key of a note, not text: it is never editable
+  var KEYPATH = /\.view\.(?:parts\[\d+\]\[1\]|states\[\d+\]\[0\]|arrows\[\d+\]\[[01]\]|boxes\[\d+\]\.part)$/;
+  function newId() { return 'q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function elOf(n) { return n && (n.nodeType === 1 ? n : n.parentElement); }
+  function wide() { return window.matchMedia('(min-width: 1100px)').matches; }
+  function calm() { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
+  function coarse() { return window.matchMedia('(max-width: 640px), (pointer: coarse)').matches; }   // a finger: as the CSS
+  // the part of the window the reader sees: the visual viewport (above an on-screen keyboard), and above the bar
+  function seen() {
+    var vv = window.visualViewport, top = vv ? vv.offsetTop : 0, bot = vv ? vv.offsetTop + vv.height : window.innerHeight, b = document.getElementById('bar'), r = b ? b.getBoundingClientRect() : null;
+    if (r && r.height && r.top > top && r.top < bot) bot = r.top;
+    return { top: top, bot: bot };
+  }
+  // A field the reader types in stays in sight: the caret of a field taller than the room, else the whole field (or the
+  // box around it). The page scrolls, or the pane when the field is in it.
+  function keepInView(e) {
+    if (!e || !e.isConnected) return;
+    var v = seen(), pad = 12, r = e.getBoundingClientRect(), s = window.getSelection(), rs, dy = 0, sc;
+    if (r.height > v.bot - v.top - 2 * pad && s && s.rangeCount && e.contains(s.focusNode)) { rs = s.getRangeAt(0).getClientRects(); if (rs.length) r = rs[rs.length - 1]; }
+    if (r.bottom > v.bot - pad) dy = r.bottom - v.bot + pad;
+    if (r.top - dy < v.top + pad) dy = r.top - v.top - pad;
+    if (Math.abs(dy) < 1) return;
+    sc = e.closest('.rv-body');
+    if (sc) sc.scrollTop += dy; else window.scrollBy(0, dy);
+  }
+  function byAttr(sel, attr, v) { return [].filter.call(document.querySelectorAll(sel), function (e) { return e.getAttribute(attr) === v; }); }
+  function byPath(p) { return byAttr('.wrap [data-p]', 'data-p', p); }
+  function quoteById(id) { return store.quotes.filter(function (q) { return q.id === id; })[0]; }
+
+  // Page order: each plan field gets its place in the data; the top level, a block and a node list their keys in the order the page shows them.
+  var TOP = ['title', 'status', 'opening', 'done', 'examplesNote', 'examples', 'blocks'], BLOCKFIRST = ['title', 'summary', 'sub', 'label'], NODEFIRST = ['badges', 'title', 'one', 'in', 'view', 'notes', 'out', 'exampleLabel', 'example'];
+  function orderPlan() {
+    var seq = 0;
+    (function walk(v, path) {
+      ORDER[path] = seq++;
+      if (typeof v === 'string') { VALS[path] = v; return; }
+      if (Array.isArray(v)) { v.forEach(function (x, i) { walk(x, path + '[' + i + ']'); }); return; }
+      if (!v || typeof v !== 'object') return;
+      var nid = nodeOfPath(path), first = !path ? TOP : /^blocks\[\d+\]$/.test(path) ? BLOCKFIRST : nid != null && path === np(nid) ? NODEFIRST : [];
+      first.filter(function (k) { return k in v; }).concat(Object.keys(v).filter(function (k) { return first.indexOf(k) < 0; })).forEach(function (k) { walk(v[k], pk(path, k)); });
+    })(P, '');
+  }
+  // the node a path is in: blocks[1].nodes.api.one → api, blocks[1].nodes["send-loop"].title → send-loop
+  function nodeOfPath(p) {
+    if (!mapPath || !p || p.indexOf(mapPath) !== 0) return null;
+    var m = /^\.([A-Za-z_$][\w$]*)/.exec(p.slice(mapPath.length)) || /^\["((?:[^"\\]|\\.)*)"\]/.exec(p.slice(mapPath.length));
+    return m ? m[1].replace(/\\(.)/g, '$1') : null;
+  }
+  function notePart(p) {
+    var id = nodeOfPath(p); if (id == null) return null;
+    var m = /^\.notes(?:\.([A-Za-z_$][\w$]*)|\["((?:[^"\\]|\\.)*)"\])/.exec(p.slice(np(id).length));
+    return m ? (m[1] || m[2].replace(/\\(.)/g, '$1')) : null;
+  }
+  // the plan path of a comment key or a struck row key, for the page order
+  function keyPath(k) {
+    var m = /^node\/(.+)$/.exec(k); if (m) return N[m[1]] ? np(m[1]) : '';
+    m = /^decision\/(.+)$/.exec(k);
+    if (m) { for (var n = 0; n < openDecs.length; n++) if (openDecs[n].id === m[1]) return 'blocks[' + P.blocks.indexOf(decBlock) + '].open[' + n + ']'; return ''; }
+    var parts = k.split('/'), bi = blockIds[parts[0]]; if (bi == null) return '';
+    var bp = 'blocks[' + bi + ']', ix = { term: 'cards', row: 'rows', settled: 'settled' }, named = { calls: 'calls', risks: 'risks', changes: 'changes', 'in': 'inside', out: 'outside' };
+    if (parts.length < 2) return bp;
+    if (ix[parts[1]]) return bp + '.' + ix[parts[1]] + '[' + parts[2] + ']';
+    if (named[parts[1]]) return bp + '.' + named[parts[1]];
+    if (/^\d+$/.test(parts[1])) return ORDER[bp + '.cards[' + parts[1] + ']'] != null ? bp + '.cards[' + parts[1] + ']' : bp + '.extra[' + parts[1] + ']';
+    return bp;
+  }
+  function labelOf(k) {
+    var b = byAttr('[data-c]', 'data-c', k)[0]; if (b) return b.getAttribute('data-label');
+    var m = /^node\/(.+)$/.exec(k); if (m && N[m[1]]) return strip(N[m[1]].title);
+    var bi = blockIds[k.split('/')[0]], bl = bi != null ? P.blocks[bi] : null;
+    return bl ? strip(bl.title || KIND_TITLES[bl.kind] || k) : k;
+  }
+
+  // The text of an element as the reader sees it: whitespace collapsed, a line break or a block edge is one space, and
+  // the struck words of an edit left out. Each character keeps its place in the DOM, so a range maps both ways.
+  function skipText(e) { return e.tagName === 'SCRIPT' || e.tagName === 'STYLE' || e.tagName === 'TEXTAREA' || e.classList.contains('rl-del') || (e.tagName === 'DEL' && e.classList.contains('rl')); }
+  function textModel(root) {
+    var t = '', map = [];
+    function push(c, n, o) { if (c === ' ' && (!t || t.charAt(t.length - 1) === ' ')) return; t += c; map.push([n, o]); }
+    (function walk(node) {
+      for (var c = node.firstChild, k = 0; c; c = c.nextSibling, k++) {
+        if (c.nodeType === 3) { for (var i = 0; i < c.data.length; i++) push(/\s/.test(c.data.charAt(i)) ? ' ' : c.data.charAt(i), c, i); }
+        else if (c.nodeType === 1 && !skipText(c)) { var blk = BLOCKEL.test(c.tagName); if (blk) push(' ', node, k); walk(c); if (blk) push(' ', node, k + 1); }
+      }
+    })(root);
+    if (t.charAt(t.length - 1) === ' ') { t = t.slice(0, -1); map.pop(); }
+    return { text: t, map: map };
+  }
+  // the first character of the model at or after a DOM point
+  function idxAt(m, node, off) {
+    var r = document.createRange(), lo = 0, hi = m.map.length; r.setStart(node, off);
+    while (lo < hi) { var mid = (lo + hi) >> 1; if (r.comparePoint(m.map[mid][0], m.map[mid][1]) < 0) lo = mid + 1; else hi = mid; }
+    return lo;
+  }
+  function rangeOf(m, i, j) { var r = document.createRange(), a = m.map[i], b = m.map[j - 1]; r.setStart(a[0], a[1]); r.setEnd(b[0], b[0].nodeType === 3 ? b[1] + 1 : b[1]); return r; }
+  function occAt(t, q, occ) { var k = -1; for (var n = 0; n <= occ; n++) { k = t.indexOf(q, k + 1); if (k < 0) return -1; } return k; }
+  function occOf(t, q, at) { var n = 0, k = -1; while ((k = t.indexOf(q, k + 1)) >= 0 && k < at) n++; return n; }
+  // a word is letters, digits and _, with an apostrophe or a hyphen inside it
+  function inWord(t, k) { var c = t.charAt(k); return !!c && (WORD.test(c) || (/['’\-‐‑]/.test(c) && WORD.test(t.charAt(k - 1)) && WORD.test(t.charAt(k + 1)))); }
+  function snap(t, i, j) {
+    while (i < j && t.charAt(i) === ' ') i++;
+    while (j > i && t.charAt(j - 1) === ' ') j--;
+    while (i > 0 && inWord(t, i - 1) && inWord(t, i)) i--;
+    while (j < t.length && inWord(t, j - 1) && inWord(t, j)) j++;
+    return [i, j];
+  }
+  function editable(f) { return !!f && !f.closest('button, a, summary, svg, nav, .bar, .sheet, .review') && !KEYPATH.test(f.getAttribute('data-p')); }
+
+  // The comment keeps the selected words and the part of the page they are in (the label of the nearest part that has one).
+  function whereOf(node) {
+    for (var e = node && node.nodeType === 1 ? node : node && node.parentElement; e && e !== document.body; e = e.parentElement) {
+      if (e.hasAttribute('data-label')) return e.getAttribute('data-label');
+      if (e.classList.contains('block')) { var h2 = e.querySelector('h2'); if (h2) return h2.textContent.replace(/\s+/g, ' ').trim(); }
+    }
+    return 'The opening';
+  }
+  // The selection snaps out to whole words and stays in the field it starts in; the page shows the snapped selection.
+  function pickSelection() {
+    var s = window.getSelection(); if (!s || s.isCollapsed || !s.rangeCount) return null;
+    var r = s.getRangeAt(0), ae = elOf(r.commonAncestorContainer);
+    if (!ae || !ae.closest('.wrap') || ae.closest('textarea, [contenteditable]')) return null;
+    var sn = elOf(r.startContainer.nodeType === 1 && r.startContainer.childNodes[r.startOffset] || r.startContainer), field = sn && sn.closest('[data-p]');
+    var m = textModel(field || ae), i = idxAt(m, r.startContainer, r.startOffset), j = field && !field.contains(r.endContainer) ? m.text.length : idxAt(m, r.endContainer, r.endOffset);
+    var ij = snap(m.text, i, j); i = ij[0]; j = ij[1];
+    if (j <= i) return null;
+    var nr = rangeOf(m, i, j);
+    if (nr.compareBoundaryPoints(Range.START_TO_START, r) || nr.compareBoundaryPoints(Range.END_TO_END, r)) s.setBaseAndExtent(nr.startContainer, nr.startOffset, nr.endContainer, nr.endOffset);
+    var quote = m.text.slice(i, j), path = field ? field.getAttribute('data-p') : '';
+    if (!path && quote.length > 240) quote = (quote.slice(0, 240).replace(/\s*\S*$/, '') || quote.slice(0, 240)) + '…';   // cut between words
+    var rects = nr.getClientRects();
+    return { quote: quote, where: whereOf(nr.startContainer), path: path, occ: path ? occOf(m.text, quote, i) : 0, field: field, editable: editable(field), model: m, i: i, j: j, rect: rects.length ? rects[rects.length - 1] : nr.getBoundingClientRect(), sx: window.scrollX, sy: window.scrollY };
+  }
+
+  /* marks: the pristine HTML of each field, an edit's redline, a comment's highlight */
+  function capture(e) { var p = e.getAttribute('data-p'), h = e.innerHTML; pristine.set(e, h); if (!firstHtml.has(p)) firstHtml.set(p, h); }
+  // the field as the plan has it now, also when the page does not show it
+  function fieldText(p) { var t = pristineText(p), d; if (t == null && VALS[p] != null) { d = document.createElement('div'); d.innerHTML = nl(VALS[p]); t = textModel(d).text; } return t; }
+  // an edit is stale when the agent changed its field: the redline no longer says what the page says
+  function stale(p) { var ed = store.edits[p], t = ed ? fieldText(p) : null; return t != null && t !== ed.was; }
+  function pristineText(p) {
+    if (!firstText.has(p)) { if (!firstHtml.has(p)) return null; var d = document.createElement('div'); d.innerHTML = firstHtml.get(p); firstText.set(p, textModel(d).text); }
+    return firstText.get(p);
+  }
+  function diffWords(a, b) {
+    var n = a.length, m = b.length, ops = [], L = [], i, j;
+    if (n * m > 250000) return a.map(function (w) { return ['-', w]; }).concat(b.map(function (w) { return ['+', w]; }));
+    for (i = 0; i <= n; i++) { L.push([]); for (j = 0; j <= m; j++) L[i].push(0); }
+    for (i = n - 1; i >= 0; i--) for (j = m - 1; j >= 0; j--) L[i][j] = a[i] === b[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+    for (i = 0, j = 0; i < n && j < m;) { if (a[i] === b[j]) { ops.push(['=', a[i]]); i++; j++; } else if (L[i + 1][j] >= L[i][j + 1]) ops.push(['-', a[i++]]); else ops.push(['+', b[j++]]); }
+    while (i < n) ops.push(['-', a[i++]]);
+    while (j < m) ops.push(['+', b[j++]]);
+    return ops;
+  }
+  // was → now, word by word: removed words in <del class="rl">, added words in <ins class="rl"> (tspans inside an SVG).
+  // With ctx (the pane), a long run of unchanged words keeps ctx words on each side of a change.
+  function redline(was, now, svg, ctx) {
+    var tg = svg ? ['<tspan class="rl rl-del">', '</tspan>', '<tspan class="rl rl-ins">', '</tspan>'] : ['<del class="rl">', '</del>', '<ins class="rl">', '</ins>'];
+    var segs = [], dels = [], ins = [];
+    function flush() { if (dels.length || ins.length) segs.push(['~', dels, ins]); dels = []; ins = []; }
+    diffWords(was ? was.split(' ') : [], now ? now.split(' ') : []).forEach(function (o) {
+      if (o[0] === '-') dels.push(o[1]); else if (o[0] === '+') ins.push(o[1]); else { flush(); var s = segs[segs.length - 1]; if (s && s[0] === '=') s[1].push(o[1]); else segs.push(['=', [o[1]]]); }
+    });
+    flush();
+    return segs.map(function (s, n) {
+      if (s[0] === '~') return [s[1].length ? tg[0] + esc(s[1].join(' ')) + tg[1] : '', s[2].length ? tg[2] + esc(s[2].join(' ')) + tg[3] : ''].filter(Boolean).join(' ');
+      var w = s[1];
+      if (ctx && w.length > 2 * ctx + 1) w = n === 0 ? ['…'].concat(w.slice(-ctx)) : n === segs.length - 1 ? w.slice(0, ctx).concat('…') : w.slice(0, ctx).concat('…', w.slice(-ctx));
+      return esc(w.join(' '));
+    }).join(' ');
+  }
+  function highlight(e, q) {
+    var m = textModel(e), k = occAt(m.text, q.quote, q.occ || 0), runs = [], last = null;
+    if (k < 0) return false;
+    for (var n = k; n < k + q.quote.length; n++) { var c = m.map[n]; if (c[0].nodeType !== 3) continue; if (last && last[0] === c[0]) last[2] = c[1] + 1; else runs.push(last = [c[0], c[1], c[1] + 1]); }
+    runs.forEach(function (x) {
+      var r = document.createRange(), mk = x[0].parentNode.namespaceURI === SVGNS ? document.createElementNS(SVGNS, 'tspan') : document.createElement('mark');
+      r.setStart(x[0], x[1]); r.setEnd(x[0], x[2]);
+      mk.setAttribute('class', 'qm' + (sentId('q:' + q.id) ? ' sent' : '')); mk.setAttribute('data-q', q.id);
+      r.surroundContents(mk);
+    });
+    return true;
+  }
+  // paint one field from its pristine HTML and the store: the redline of its edit, then the highlights of its comments
+  function paint(e) {
+    if (!pristine.has(e)) capture(e);
+    var p = e.getAttribute('data-p'), ed = stale(p) ? null : store.edits[p], svg = e.namespaceURI === SVGNS, t = e;
+    e.innerHTML = pristine.get(e);
+    if (ed) {
+      // an SVG text keeps its positioned tspan: the redline goes inside it
+      while (svg && t.children.length === 1 && ![].some.call(t.childNodes, function (c) { return c.nodeType === 3 && /\S/.test(c.data); })) t = t.children[0];
+      t.innerHTML = redline(ed.was, ed.now, svg);
+    }
+    e.classList.toggle('edited', !!ed); e.classList.toggle('sent', !!ed && sentId('e:' + p));
+    if (e.getAttribute('class') === '') e.removeAttribute('class');
+    store.quotes.forEach(function (q) { if (q.path === p) highlight(e, q); });
+  }
+  function paintPath(p) { byPath(p).forEach(paint); }
+  // after each render: keep the pristine HTML of each new field, and paint the fields that have an edit or a comment
+  function decorate(root) {
+    var marked = {}, all = [].slice.call(root.querySelectorAll('[data-p]'));
+    if (root.nodeType === 1 && root.hasAttribute('data-p')) all.unshift(root);
+    store.quotes.forEach(function (q) { if (q.path) marked[q.path] = 1; });
+    all.forEach(function (e) { if (!pristine.has(e)) capture(e); var p = e.getAttribute('data-p'); if (store.edits[p] || marked[p]) paint(e); });
+    markChanges(root);
+  }
+  function quoteFound(q) { var ed = stale(q.path) ? null : store.edits[q.path], t = ed ? ed.now : pristineText(q.path); return t == null || occAt(t, q.quote, q.occ || 0) >= 0; }
+
+  /* edits: select, then type */
+  // An edit starts from a selection inside one editable field: the Edit button, or a key typed over the selection.
+  // The field shows its plain current text while the reader types; Enter or a click elsewhere commits, Escape cancels.
+  function startEdit(c, key) {
+    if (editing) finishEdit(true);
+    var e = c.field, tn;
+    if (!pristine.has(e)) capture(e);
+    document.getElementById('qbar').hidden = true;
+    editing = { el: e, path: e.getAttribute('data-p'), fs: e.style.fontSize };
+    if (coarse() && parseFloat(getComputedStyle(e).fontSize) < 16) e.style.fontSize = '16px';   // a phone zooms into a field under 16px
+    e.textContent = c.model.text; e.classList.add('editing');
+    e.setAttribute('contenteditable', 'plaintext-only'); if (e.contentEditable !== 'plaintext-only') e.setAttribute('contenteditable', 'true');
+    e.setAttribute('spellcheck', 'false');
+    e.addEventListener('blur', onEditBlur);
+    e.focus({ preventScroll: true });
+    tn = e.firstChild; if (tn) window.getSelection().setBaseAndExtent(tn, c.i, tn, c.j);
+    if (key) document.execCommand(key === 'Backspace' ? 'delete' : key === 'Delete' ? 'forwardDelete' : 'insertText', false, key.length === 1 ? key : null);
+  }
+  function onEditBlur() { finishEdit(true); }
+  function finishEdit(commit) {
+    var ed = editing; if (!ed) return;
+    editing = null;
+    var e = ed.el, p = ed.path, fresh = !store.edits[p], sel = window.getSelection();
+    e.removeEventListener('blur', onEditBlur);
+    if (commit) {
+      var now = textModel(e).text, was = pristineText(p);
+      if (now === was) { delete store.edits[p]; delete store.sent['e:' + p]; }
+      else store.edits[p] = { was: was, now: now, where: store.edits[p] && store.edits[p].where || whereOf(e) };
+      save();
+    }
+    e.removeAttribute('contenteditable'); e.removeAttribute('spellcheck'); e.classList.remove('editing');
+    e.style.fontSize = ed.fs; if (e.getAttribute('style') === '') e.removeAttribute('style');
+    if (sel && sel.anchorNode && e.contains(sel.anchorNode)) sel.removeAllRanges();
+    paintPath(p); if (byPath(p).indexOf(e) < 0) paint(e);
+    if (commit && fresh && store.edits[p]) autoOpen();
+    refresh();
+  }
+
+  /* entries: one list of what the reader wrote, in page order */
+  function valueOf(id) {
+    var t = id.charAt(0), k = id.slice(2), q;
+    if (t === 'c') return store.comments[k] || null;
+    if (t === 's') return store.struck[k] || null;
+    if (t === 'e') return store.edits[k] ? store.edits[k].now : null;
+    q = quoteById(k); return q ? q.text : null;
+  }
+  // an entry is sent while its value is the value that went out
+  function sentId(id) { var v = valueOf(id); return v != null && store.sent[id] === v; }
+  function entries() {
+    var out = [];
+    // a comment on a whole part, from an older page: it can no longer be made, but it is kept, shown, edited, removed and sent
+    Object.keys(store.comments).forEach(function (k) { if (store.comments[k]) out.push({ id: 'c:' + k, kind: 'comment', where: labelOf(k), text: store.comments[k], at: keyPath(k), sub: -2 }); });
+    store.quotes.forEach(function (q) { out.push({ id: 'q:' + q.id, kind: 'comment', where: q.where, quote: q.quote, text: q.text, at: q.path, sub: q.path ? Math.max(0, occAt(strip(VALS[q.path] || ''), q.quote, q.occ || 0)) : 0, gone: !!q.path && !quoteFound(q) }); });
+    Object.keys(store.edits).forEach(function (p) { out.push({ id: 'e:' + p, kind: 'edit', path: p, where: store.edits[p].where || p, ed: store.edits[p], at: p, sub: -1, gone: stale(p) }); });
+    Object.keys(store.struck).forEach(function (k) {
+      if (!store.struck[k]) return;
+      var h = k.split('#'), at = keyPath(h[0]); at = ORDER[at + '.view.text'] != null ? at + '.view.text' : at;
+      out.push({ id: 's:' + k, kind: 'struck', where: labelOf(h[0]), name: store.struck[k], at: at, sub: +h[1] || 0 });
+    });
+    out.forEach(function (x, n) { x.n = n; x.sent = sentId(x.id); x.o = x.at && ORDER[x.at] != null ? ORDER[x.at] : Infinity; });
+    return out.sort(function (a, b) { return (a.o - b.o) || (a.sub - b.sub) || (a.n - b.n); });
+  }
+  function unsent() { return entries().filter(function (x) { return !x.sent; }); }
+  function snapshot() { return unsent().map(function (x) { return [x.id, valueOf(x.id)]; }); }
+  function markSent(snap) { snap.forEach(function (s) { if (valueOf(s[0]) != null) store.sent[s[0]] = s[1]; }); save(); advanceBase(); markStates(); renderPane(); }
+  // the marks follow the store: a sent entry is muted at its place too
+  function markStates() {
+    document.querySelectorAll('.wrap .qm[data-q]').forEach(function (m) { m.classList.toggle('sent', sentId('q:' + m.getAttribute('data-q'))); });
+    document.querySelectorAll('.wrap .edited[data-p]').forEach(function (e) { e.classList.toggle('sent', sentId('e:' + e.getAttribute('data-p'))); });
+    document.querySelectorAll('.cl-row[data-row]').forEach(function (r) { r.classList.toggle('sent', sentId('s:' + r.getAttribute('data-row'))); });
+  }
+  function refresh() { markStates(); renderPane(); updateBar(); }
+  function removeEntry(id) {
+    var t = id.charAt(0), k = id.slice(2), q;
+    delete store.sent[id];
+    if (t === 'c') delete store.comments[k];
+    else if (t === 's') { delete store.struck[k]; byAttr('.cl-row', 'data-row', k).forEach(function (r) { r.classList.remove('struck', 'sent'); }); }
+    else if (t === 'e') { delete store.edits[k]; paintPath(k); }   // revert: the pristine text everywhere
+    else if ((q = quoteById(k))) { store.quotes.splice(store.quotes.indexOf(q), 1); if (q.path) paintPath(q.path); }
+    save();
+  }
+  function setText(id, v) {
+    var k = id.slice(2), q; v = v.trim();
+    if (id.charAt(0) === 'c') store.comments[k] = v; else if ((q = quoteById(k))) q.text = v;
+    save();
+  }
+
+  /* the review pane */
+  function openPane(on, keep) {
+    var pane = document.getElementById('review'), btn = document.getElementById('rvbtn'); if (!pane) return;
+    pane.hidden = !on; document.documentElement.classList.toggle('rv-open', on); btn.setAttribute('aria-expanded', String(on));
+    document.getElementById('qbar').hidden = true;
+    if (!keep) { store.pane = on; save(); }
+    if (on) renderPane();
+  }
+  function autoOpen() { if (store.pane == null) openPane(true); }   // once: the first entry opens the pane, later ones do not
+  function tx(s) { return esc(s).replace(/\n/g, '<br>'); }
+  function renderPane() {
+    var pane = document.getElementById('review'); if (!pane || pane.hidden) return;
+    var a = document.activeElement; if (a && a.tagName === 'TEXTAREA' && pane.contains(a)) return;   // the reader is typing in it
+    var list = entries(), h = '';
+    if (openDecs.length) h += '<h3 class="rv-sec">Decisions</h3><ol class="rv-decs">' + openDecs.map(function (d, n) {
+      var i = store.picks[d.id], o = i != null ? d.options[i] : null, a = i === 'other' ? 'Other: ' + String(store.other[d.id] || '').replace(/\s+/g, ' ').trim() : o ? strip(o.label) : '';
+      return '<li><button type="button" class="rv-dec" data-dgo="' + esc(d.id) + '"><b>' + (n + 1) + ' · ' + esc(strip(d.title)) + '</b><span' + (a ? '' : ' class="na"') + '>' + (a ? '→ ' + esc(a) : 'not answered') + '</span></button></li>';
+    }).join('') + '</ol>';
+    // what the agent changed: read only, not part of the response
+    var cp = changed() ? changeParts() : null;
+    // a section is its title and its count; the agent's changes are a list, the reader's entries are cards
+    if (cp && (cp.list.length || cp.gone.length)) {
+      h += '<div class="rv-sh"><h3 class="rv-sec">What the agent changed' + (cp.list.length ? ' · ' + cp.list.length : '') + '</h3></div><div class="rv-chgs">' + cp.list.map(function (x) {
+        return '<div class="rv-e rv-chg" data-e="' + esc(x.id) + '"><div class="rv-h"><span class="tag rv-k ' + (x.k === 'new' ? 'chg-new">added' : 'chg">changed') + '</span><button type="button" class="rv-go" title="Show it on the page">' + esc(x.where) + '</button></div>' + changeBody(x) + '</div>';
+      }).join('') + cp.gone.map(function (g) {
+        return '<div class="rv-e rv-gone"><div class="rv-h"><span class="tag rv-k rmd">removed</span><span class="rv-go">' + esc(g.where) + '</span></div><p class="rv-diff"><del class="rl">' + esc(g.text) + '</del></p></div>';
+      }).join('') + '</div>';
+    }
+    h += '<div class="rv-sh"><h3 class="rv-sec">What you wrote' + (list.length ? ' · ' + list.length : '') + '</h3></div>';
+    if (!list.length) h += '<p class="rv-empty">Nothing yet. Select words on the page, then choose Comment or Edit.</p>';
+    h += list.map(function (x) {
+      var what = x.kind === 'struck' ? 'struck row' : x.kind;
+      return '<div class="rv-e' + (x.sent ? ' sent' : '') + '" data-e="' + esc(x.id) + '"><div class="rv-h"><span class="tag rv-k ' + x.kind + '">' + x.kind + '</span><span class="tag rv-k rv-sent">sent</span>' + (x.gone ? '<span class="tag rv-k gone">text changed</span>' : '') +
+        '<span class="rv-acts">' + (x.text != null ? '<button type="button" class="rv-rm rv-ed" data-ed aria-label="Edit this ' + what + '">Edit</button>' : '') + '<button type="button" class="rv-rm" data-rm aria-label="' + (x.kind === 'edit' ? 'Revert this edit' : 'Remove this ' + what) + '">' + (x.kind === 'edit' ? 'Revert' : 'Remove') + '</button></span></div><button type="button" class="rv-go" title="Show it on the page">' + esc(x.where) + '</button>' +
+        (x.quote ? '<blockquote><span class="rv-q">' + esc(x.quote) + '</span></blockquote>' : '') + (x.ed ? '<p class="rv-diff">' + (redline(x.ed.was, x.ed.now, false, 5) || '—') + '</p>' : '') + (x.kind === 'struck' ? '<p class="rv-diff"><del class="rl">' + esc(x.name) + '</del></p>' : '') +
+        (x.text != null ? '<div class="rv-t">' + tx(x.text) + '</div>' : '') + '</div>';
+    }).join('');
+    pane.querySelector('.rv-body').innerHTML = h;
+  }
+  // the comment text of an entry edits in place
+  function editText(row, id) {
+    var b = row.querySelector('.rv-t'); if (!b) return; var ta = el('<textarea class="rv-ta" aria-label="Your comment"></textarea>');
+    ta.value = valueOf(id) || ''; b.parentNode.replaceChild(ta, b); ta.focus();
+    ta.oninput = function () { setText(id, ta.value); row.classList.toggle('sent', sentId(id)); markStates(); updateBar(); };
+    ta.onkeydown = function (e) { if (e.key === 'Escape' || (e.key === 'Enter' && (e.metaKey || e.ctrlKey))) { e.preventDefault(); ta.blur(); } };
+    ta.onblur = function () {
+      var v = valueOf(id); if (!v || !String(v).trim()) { removeEntry(id); refresh(); return; }
+      ta.parentNode.replaceChild(el('<div class="rv-t">' + tx(v) + '</div>'), ta);
+    };
+  }
+  function pulse(e) { e.classList.remove('pulse'); void e.offsetWidth; e.classList.add('pulse'); setTimeout(function () { e.classList.remove('pulse'); }, 1600); }
+  // mark → entry
+  function showEntry(id) {
+    openPane(true);
+    var e = byAttr('#review [data-e]', 'data-e', id)[0]; if (!e) return;
+    e.scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' }); pulse(e);
+    var g = e.querySelector('.rv-go'); if (g) g.focus({ preventScroll: true });
+  }
+  // entry → place: open its node, its fold or its option, then scroll it to the centre and pulse it
+  // (an h: id is a change the agent made, by its field path)
+  function jumpTo(id) {
+    var t = id.charAt(0), k = id.slice(2), q = t === 'q' ? quoteById(k) : null, path = q ? q.path || '' : t === 'e' || t === 'h' ? k : '', m = /^node\/(.+)$/.exec(k.split('#')[0]);
+    var node = path ? placeOf(path) : t !== 'q' && m ? m[1] : null, part = path ? notePart(path) : null, best = null, bs = 99, cands;
+    if (t === 'q' && !path) return;
+    if (node != null && mapBlock && N[node]) { if (node === mapBlock.root) { if (current) goHome(); } else if (current !== node) openDirect(node); }
+    if (part != null) { var nb = byAttr('#detail [data-n]', 'data-n', part)[0]; if (nb && nb.getAttribute('aria-pressed') !== 'true') nb.click(); }
+    cands = t === 'q' ? byAttr('.wrap .qm', 'data-q', k).concat(byPath(path)) : path ? byPath(path) : t === 's' ? byAttr('.cl-row', 'data-row', k) : m ? [document.querySelector('#detail .dt-head')] :
+      /^decision\//.test(k) ? [document.getElementById('d-' + k.slice(9))] : byAttr('[data-c]', 'data-c', k);
+    if (t === 'h') { cands = cands.concat(hostOf(path)); chgAt = changeParts().list.map(function (x) { return x.id; }).indexOf(id); updateBar(); }
+    cands.filter(Boolean).forEach(function (c) { var s = (c.getClientRects().length ? 0 : c.closest('details:not([open])') ? 2 : 4) + (c.closest('.crumbs, .nav, .step, .toc, svg') ? 1 : 0); if (s < bs) { bs = s; best = c; } });
+    if (!best) return;
+    for (var d = best.parentElement && best.parentElement.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) d.open = true;
+    var od = best.closest('.optd'); if (od && !od.classList.contains('show') && od.previousElementSibling) od.previousElementSibling.click();
+    if (!wide()) openPane(false);   // a drawer covers the page: it closes to show the place
+    best.scrollIntoView({ block: 'center', behavior: calm() ? 'auto' : 'smooth' });
+    pulse(best.closest('svg') ? best.closest('.nd') || best : best);
+  }
+  function jumpDec(id) { var d = document.getElementById('d-' + id); if (!d) return; if (!wide()) openPane(false); d.scrollIntoView({ block: 'center', behavior: calm() ? 'auto' : 'smooth' }); pulse(d); }
+
+  /* ---------- what the agent changed since the reader's last response ---------- */
+  // The baseline is the text of each plan field as it was when the reader last sent or copied a response, kept in this
+  // browser like the answers. A text the baseline does not have is changed (its field was there) or new; a text that only
+  // the baseline has is removed. A text that is still there at a place of the same kind (an item above it came or went) only moved.
+  var BASE = null, BTEXT = {}, CHG = {}, GONE = [], PARTS = null, chgAt = -1, layT = 0;
+  // not text a reader reads: ids, links between nodes, kinds, classes, files and the mockups; a note is always text
+  var NOTEXT = /(\.srcdoc|\.file|\.kind|\.cls|\.type|\.id|\.node|\.root|\.viewBox|\.view\.label|\.(?:badges|legend|parts)\[\d+\]\[0\])$|\.children\b|^(?:retired|profile$|shortTitle$|status\.badge$)/;
+  var NOTEKEY = /\.notes(?:\.[A-Za-z_$][\w$]*|\["(?:[^"\\]|\\.)*"\])$/;
+  function baseKey() { return 'visual-plan-base:' + P.title; }
+  function textSnap() { var s = {}; Object.keys(VALS).forEach(function (p) { if (!NOTEXT.test(p) || NOTEKEY.test(p)) s[p] = VALS[p]; }); return s; }
+  function seenText(p, v) { return /\.svg$/.test(p) ? String(v).replace(/\s+/g, ' ').trim() : strip(v); }   // a drawing counts as it is drawn
+  function wild(p) { return p.replace(/\[\d+\]/g, '[*]'); }
+  function ups(p) { var out = [], m; while ((m = /(?:\.[A-Za-z_$][\w$]*|\[\d+\]|\["(?:[^"\\]|\\.)*"\])$/.exec(p)) && m.index > 0) out.push(p = p.slice(0, m.index)); return out; }   // the paths that hold p, nearest first
+  function within(b, q) { return b === q || (b.indexOf(q) === 0 && /[.[]/.test(b.charAt(q.length))); }
+  function words(t, n) { var w = String(t).split(' '); return w.length > n ? w.slice(0, n).join(' ') + ' …' : String(t); }
+  function blockTitle(p) { var m = /^blocks\[(\d+)\]/.exec(p), b = m ? P.blocks[+m[1]] : null; return b ? strip(b.title || KIND_TITLES[b.kind] || p) : p; }
+  function changed() { return !!BASE && (GONE.length > 0 || Object.keys(CHG).length > 0); }
+  // the node whose view shows a field: the sub of a box shows only on the diagram of its parent
+  function placeOf(p) { var id = nodeOfPath(p); return id != null && p === np(id) + '.sub' && parentOf[id] ? parentOf[id] : id; }
+  function loadBase() {
+    var cur = textSnap(), T = Object.create(null), B = Object.create(null), inT = {}, inB = {};
+    try { BASE = JSON.parse(localStorage.getItem(baseKey()) || 'null'); if (!BASE || typeof BASE !== 'object') { localStorage.setItem(baseKey(), JSON.stringify(cur)); BASE = cur; } } catch (e) { BASE = null; return; }   // no storage: no baseline
+    Object.keys(cur).forEach(function (p) { T[p] = seenText(p, cur[p]); inT[wild(p) + '\n' + T[p]] = 1; });
+    Object.keys(BASE).forEach(function (p) { if (typeof BASE[p] === 'string') { B[p] = seenText(p, BASE[p]); inB[wild(p) + '\n' + B[p]] = 1; } });
+    Object.keys(T).forEach(function (p) {
+      if (!T[p] || T[p] === B[p] || inB[wild(p) + '\n' + T[p]]) return;
+      CHG[p] = B[p] && !inT[wild(p) + '\n' + B[p]] ? { k: 'chg', was: B[p], now: T[p] } : { k: 'new', now: T[p] };
+    });
+    Object.keys(B).forEach(function (p) { if (B[p] && B[p] !== T[p] && !inT[wild(p) + '\n' + B[p]] && !(CHG[p] && CHG[p].k === 'chg')) GONE.push(p); });
+    BTEXT = B;
+  }
+  // the reader sent or copied: the page as it is now is the new baseline, and its marks go
+  function advanceBase() {
+    if (!BASE) return;
+    BASE = textSnap(); try { localStorage.setItem(baseKey(), JSON.stringify(BASE)); } catch (e) {}
+    CHG = {}; GONE = []; BTEXT = {}; PARTS = null; chgAt = -1;
+    document.querySelectorAll('.wrap .chg').forEach(function (e) { e.classList.remove('chg', 'chg-new'); e.removeAttribute('data-hp'); if (e.getAttribute('class') === '') e.removeAttribute('class'); });
+    document.querySelectorAll('.wrap .chg-in').forEach(function (e) { e.classList.remove('chg-in', 'chg-new'); });
+    document.querySelectorAll('.wrap .chg-dot, .wrap .chg-tag').forEach(function (e) { e.remove(); });
+    var rail = document.getElementById('chgrail'); if (rail) rail.innerHTML = '';
+  }
+  // The changes as parts of the page, in page order: the fields of one card, row, decision or node count once, else
+  // those of one block. A removed part is the widest part of the old page whose every field is gone.
+  function changeParts() {
+    if (PARTS) return PARTS;
+    var boxes = {}, by = {}, list = [], of = {}, inNode = {}, gone = [], gb = {}, gs = {}, full = {}, bk = Object.keys(BTEXT);
+    document.querySelectorAll('.wrap [data-c], .wrap .calls[data-key]').forEach(function (e) { if (e.closest('#detail')) return; var k = e.getAttribute('data-c') || e.getAttribute('data-key'), q = keyPath(k); if (q && !boxes[q]) boxes[q] = { key: k, el: e, label: e.getAttribute('data-label') || labelOf(k) }; });
+    function boxOf(p) { return [p].concat(ups(p)).map(function (q) { return boxes[q]; }).filter(Boolean)[0] || null; }
+    Object.keys(CHG).sort(function (a, b) { return ORDER[a] - ORDER[b]; }).forEach(function (p) {
+      var id = nodeOfPath(p), e = id == null ? byPath(p).filter(function (x) { return !x.closest('.toc'); })[0] : null, c = e && e.closest('[data-c]'), b = id == null && !e ? boxOf(p) : null, bm = /^blocks\[\d+\]/.exec(p);
+      var key = id != null ? 'node/' + id : c ? c.getAttribute('data-c') : b ? b.key : bm ? bm[0] : p, x = by[key];
+      if (!x) list.push(x = by[key] = { id: 'h:' + p, k: 'new', fields: [], where: id != null ? strip(N[id].title) : e ? whereOf(e) : b ? b.label : blockTitle(p) });
+      x.fields.push(p); of[p] = x; if (CHG[p].k === 'chg') x.k = 'chg';
+      for (var n = id, s = {}; n != null && N[n] && !s[n]; n = parentOf[n]) { s[n] = 1; if (inNode[n] !== 'chg') inNode[n] = CHG[p].k; }   // a box shows what changed under it
+    });
+    GONE.forEach(function (p) { gs[p] = 1; });
+    function allGone(q) { if (!(q in full)) full[q] = bk.every(function (b) { return !within(b, q) || gs[b] || !BTEXT[b]; }); return full[q]; }
+    function goneWhere(r) {
+      var id = nodeOfPath(r), m = /^blocks\[(\d+)\]/.exec(r), old = m ? BTEXT[m[0] + '.title'] : null, nb = m ? P.blocks[+m[1]] : null, b;
+      if (id != null && N[id]) return strip(N[id].title);
+      // the part that held it, while the block at that place is the same block
+      if (!m || old == null || (nb && strip(nb.title || '') === old)) { b = ups(r).map(function (q) { return boxes[q]; }).filter(Boolean)[0]; if (b) return b.label; }
+      return old || (nb ? blockTitle(r) : r);
+    }
+    GONE.forEach(function (p) {
+      var root = ups(p).reverse().concat(p).filter(function (q) { return q !== 'blocks' && allGone(q); })[0] || p, g = gb[root], a;
+      if (!g) { a = ups(root).filter(function (q) { return ORDER[q] != null; })[0]; gone.push(g = gb[root] = { root: root, paths: [], where: goneWhere(root), at: a != null ? ORDER[a] : Infinity, n: bk.indexOf(p) }); }
+      g.paths.push(p);
+    });
+    gone.sort(function (a, b) { return (a.at - b.at) || (a.n - b.n); }).forEach(function (g) { g.text = words(g.paths.filter(function (p) { return !/\.svg$/.test(p); }).map(function (p) { return BTEXT[p]; }).join(' · '), 20); });
+    PARTS = { list: list, gone: gone, of: of, inNode: inNode, box: boxOf };
+    return PARTS;
+  }
+  // where a field with no element of its own shows: a diagram's drawing, a call tree, the sub of a box, or the part that holds it
+  function hostOf(p) {
+    var id = nodeOfPath(p), rest = id != null ? p.slice(np(id).length) : '', b;
+    if (rest === '.view.svg') return [id === mapBlock.root ? document.querySelector('#overview .ov') : current === id ? document.querySelector('#detail .diag') : null].filter(Boolean);
+    if (rest === '.view.text') return current === id ? [].slice.call(document.querySelectorAll('#detail .calls')) : [];
+    if (rest === '.sub') return byAttr('.wrap svg .nd', 'data-go', id);
+    if (id != null) return [];
+    b = changeParts().box(p); return b ? [b.el] : [];
+  }
+  function dot(e, k) {
+    if (e.namespaceURI !== SVGNS) { e.classList.add('chg-in'); e.classList.toggle('chg-new', k === 'new'); return; }
+    if (e.querySelector('.chg-dot')) return;
+    var r = e.querySelector('rect'), bb, c = document.createElementNS(SVGNS, 'circle'), tt = document.createElementNS(SVGNS, 'title');
+    try { bb = r ? { x: +r.getAttribute('x'), y: +r.getAttribute('y') } : e.getBBox(); } catch (er) { return; }
+    c.setAttribute('class', 'chg-dot' + (k === 'new' ? ' chg-new' : '')); c.setAttribute('cx', bb.x + 4); c.setAttribute('cy', bb.y + 4); c.setAttribute('r', 7);
+    tt.textContent = (k === 'new' ? 'Added' : 'Changed') + ' since your last response'; c.appendChild(tt); e.appendChild(c);
+  }
+  // after each render, like the other marks: each changed field gets its class, a box or a part that holds a change gets
+  // a dot, a fold that holds one gets a tag; the bars in the margin follow
+  function markChanges(root) {
+    if (!changed()) return;
+    var cp = changeParts(), all = [].slice.call(root.querySelectorAll('[data-p]'));
+    if (root.nodeType === 1 && root.hasAttribute('data-p')) all.unshift(root);
+    all.forEach(function (e) { var c = CHG[e.getAttribute('data-p')]; if (c) { e.classList.add('chg'); if (c.k === 'new') e.classList.add('chg-new'); } });
+    Object.keys(CHG).forEach(function (p) { if (!byPath(p).length) hostOf(p).forEach(function (h) { if (!root.contains(h) || h.hasAttribute('data-hp')) return; h.classList.add('chg'); h.classList.toggle('chg-new', CHG[p].k === 'new'); h.setAttribute('data-hp', p); }); });
+    root.querySelectorAll('.wrap svg .nd[data-go], #detail [data-n]').forEach(function (e) {
+      var go = e.getAttribute('data-go'), n = e.getAttribute('data-n'), ks;
+      if (go != null) ks = [cp.inNode[go]];
+      else if (current != null) ks = [(CHG[pk(np(current) + '.notes', n)] || {}).k, cp.inNode[(N[current].children || {})[n]], e.querySelector('.chg:not(.chg-new)') ? 'chg' : e.querySelector('.chg') ? 'new' : null];
+      else return;
+      if (ks.indexOf('chg') >= 0) dot(e, 'chg'); else if (ks.indexOf('new') >= 0) dot(e, 'new');
+    });
+    root.querySelectorAll('details.fold').forEach(function (d) {
+      var s = d.querySelector(':scope > summary'), h = s && s.querySelector(':scope > h2, :scope > h3');
+      if (h && !s.querySelector('.chg-tag') && [].some.call(d.querySelectorAll('.chg'), function (c) { return !s.contains(c); })) h.insertAdjacentHTML('afterend', '<span class="tag chg-tag">changed</span>');
+    });
+    layLater();
+  }
+  // the content of a shut fold still has boxes in some browsers; only its summary shows
+  function shut(e) { for (var d = e.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) if (!d.open && !d.querySelector(':scope > summary').contains(e)) return true; return false; }
+  function layLater() { if (!layT) layT = setTimeout(function () { layT = 0; layChanges(); }, 0); }
+  // A change bar sits in the margin left of the text it marks, like the change bar of a word processor: outside the text,
+  // inside the table or the frame it is in. It is a button: it opens the change in the review pane.
+  function layChanges() {
+    var rail = document.getElementById('chgrail'); if (!rail) return;
+    if (!changed()) { rail.innerHTML = ''; return; }
+    var cp = changeParts(), bars = [], out = [], sx = window.scrollX, sy = window.scrollY, tall = coarse() ? 44 : 24;
+    document.querySelectorAll('.wrap .chg').forEach(function (e) {
+      if (e.closest('svg, .crumbs, .nav, .toc, .go, .node, .mstate, .seg')) return;   // a box or a part shows a dot; a crumb or a link repeats a title
+      var p = e.getAttribute('data-p') || e.getAttribute('data-hp'), part = cp.of[p], t = e, od, rs, row, rr, cs, text, bx, sc, sr;
+      if (!part) return;
+      if (!t.getClientRects().length && (od = t.closest('.optd'))) t = od.previousElementSibling;   // a shut option panel: its option shows it
+      rs = shut(t) ? [] : [].filter.call(t.getClientRects(), function (r) { return r.height > 0; }); if (!rs.length) return;   // in a shut fold or a hidden view
+      row = t.matches('.ov, .diag') ? t.closest('.inside, .stage') || t : t.closest('li, td, th, dd, dt, summary, .step, .opt, .badges, .hint, .meta') || t;   // a redrawn diagram: outside its frame
+      if (row.tagName === 'LI') row = row.parentElement;   // left of the bullet
+      while (row.parentElement && row !== document.body && getComputedStyle(row).display.indexOf('inline') === 0) row = row.parentElement;
+      rr = row.getBoundingClientRect(); cs = getComputedStyle(row);
+      text = rr.left + (/^(UL|OL|SUMMARY)$/.test(row.tagName) || row.matches('.step, .opt, .stage, .inside') ? 0 : parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft));
+      bx = /^T[DH]$/.test(row.tagName) && parseFloat(cs.paddingLeft) >= 8 ? rr.left + 3 : text - 10;
+      sc = row.parentElement && row.parentElement.closest('.tblwrap, .stage, .calls');
+      // inside its table or frame, never on its edge: a bar there would read as a border, so it goes out into the margin
+      if (sc) { sr = sc.getBoundingClientRect(); if (rr.right < sr.left + 8 || bx > sr.right - 6) return; if (bx < sr.left + 8) bx = sr.left - 10 >= 2 ? sr.left - 10 : sr.left + 3; }
+      bx = Math.max(bx, 2);
+      bars.push({ part: part, k: CHG[p].k, x: Math.round(bx + sx), top: Math.min.apply(null, rs.map(function (r) { return r.top; })) + sy, bot: Math.max.apply(null, rs.map(function (r) { return r.bottom; })) + sy });
+    });
+    // the bars of one part that touch are one bar; a new part, all of it new, has one bar for each band, at its left
+    bars.sort(function (a, b) { return (a.x - b.x) || (a.top - b.top); }).forEach(function (b) {
+      var l = out.filter(function (o) { return o.part === b.part && o.k === b.k && (o.x === b.x || b.k === 'new') && b.top - o.bot < 8 && o.top - b.bot < 8; })[0];
+      if (l) { l.top = Math.min(l.top, b.top); l.bot = Math.max(l.bot, b.bot); } else out.push(b);
+    });
+    // the button is 24px wide at least, also at the edge of the screen, where it reaches a few pixels over the text
+    rail.innerHTML = out.map(function (b) {
+      var h = b.bot - b.top, bh = Math.max(h, tall), top = (b.top + b.bot) / 2 - bh / 2, left = Math.max(0, b.x - 17), what = b.k === 'new' ? 'Added' : 'Changed';
+      return '<button type="button" class="chg-bar' + (b.k === 'new' ? ' chg-new' : '') + '" data-h="' + esc(b.part.id) + '" title="' + what + ' since your last response" aria-label="' + esc(what + ': ' + b.part.where + '. Show it in the review') + '" style="left:' + left + 'px;top:' + top.toFixed(1) + 'px;width:' + Math.max(b.x + 7 - left, 24) + 'px;height:' + bh.toFixed(1) + 'px;--bx:' + (b.x - left) + 'px;--by:' + (b.top - top).toFixed(1) + 'px;--bh:' + h.toFixed(1) + 'px"></button>';
+    }).join('');
+  }
+  // the bar's "N changes": each press goes to the next changed part, in page order, and wraps
+  function nextChange() {
+    var cp = changeParts(), g;
+    if (cp.list.length) { jumpTo(cp.list[(chgAt + 1) % cp.list.length].id); return; }
+    openPane(true); g = document.querySelector('#review .rv-gone'); if (g) { g.scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' }); pulse(g); }
+  }
+  function openChange(id) { chgAt = changeParts().list.map(function (x) { return x.id; }).indexOf(id); updateBar(); showEntry(id); }
+  // a changed part in the pane: its redlines, was → now; a new part: its first words
+  function changeBody(x) {
+    if (x.k === 'new') return '<p class="rv-diff">' + esc(words(x.fields.filter(function (p) { return !/\.svg$/.test(p); }).map(function (p) { return CHG[p].now; }).join(' · '), 14) || 'A new diagram.') + '</p>';
+    return x.fields.slice(0, 3).map(function (p) { var c = CHG[p]; return '<p class="rv-diff">' + (/\.svg$/.test(p) ? 'The diagram is redrawn.' : c.k === 'new' ? redline('', words(c.now, 12)) : redline(c.was, c.now, false, 5) || '—') + '</p>'; }).join('') +
+      (x.fields.length > 3 ? '<p class="rv-diff rv-more">and ' + plural(x.fields.length - 3, 'more field') + '</p>' : '');
+  }
+
+  function bindReview() {
+    var tb = document.getElementById('qbar'), tbEdit = tb.querySelector('[data-t="edit"]'), pop = document.getElementById('qpop'), ta = pop.querySelector('textarea'), pane = document.getElementById('review'), cur = null, down = false, timer, back = null;
+    // Under the selection, in the part of the window the reader sees and left of an open pane. A touch screen shows its own
+    // menu above a selection: there the page scrolls to make room below it. With a mouse it goes above when the bar is in the way.
+    function place(elm, c) {
+      elm.hidden = false;
+      var w = elm.offsetWidth, h = elm.offsetHeight, v = seen(), vv = window.visualViewport, dx = c.sx - window.scrollX, dy = c.sy - window.scrollY, s;
+      var top = c.rect.top + dy, y = c.rect.bottom + dy + 8, left = vv ? vv.offsetLeft : 0, right = Math.min(!pane.hidden && wide() ? pane.getBoundingClientRect().left : document.documentElement.clientWidth, vv ? vv.offsetLeft + vv.width : Infinity);
+      var x = Math.max(left + 8, Math.min((c.rect.left + c.rect.right) / 2 + dx - w / 2, right - w - 8)), need = y + h - (v.bot - 8);
+      if (need > 0 && coarse()) { s = window.scrollY; window.scrollBy(0, Math.ceil(Math.max(0, Math.min(need, top - v.top - 8)))); s = window.scrollY - s; top -= s; y -= s; need -= s; }
+      if (need > 1 && top - 8 - h > v.top + 8) y = top - 8 - h;
+      elm.style.left = (x + window.scrollX) + 'px'; elm.style.top = (y + window.scrollY) + 'px';
+    }
+    function check() { if (!pop.hidden || editing) return; cur = pickSelection(); if (cur) { tbEdit.hidden = !cur.editable; place(tb, cur); } else tb.hidden = true; }
+    // the toolbar is the next stop of Tab once it shows; Shift+Tab or Escape goes back, and the selection stays
+    function tbButtons() { return [].filter.call(tb.querySelectorAll('button'), function (b) { return !b.hidden; }); }
+    function leaveTb(hide) { var b = back; back = null; if (b && b !== document.body && b.focus && document.contains(b)) b.focus({ preventScroll: true }); else if (tb.contains(document.activeElement)) document.activeElement.blur(); if (hide) tb.hidden = true; }
+    tb.addEventListener('keydown', function (e) {
+      var bs = tbButtons(), i = bs.indexOf(document.activeElement);
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); bs[(i + (e.key === 'ArrowRight' ? 1 : bs.length - 1)) % bs.length].focus(); }
+      else if (e.key === 'Escape' || (e.key === 'Tab' && e.shiftKey && i === 0)) { e.preventDefault(); e.stopPropagation(); leaveTb(e.key === 'Escape'); }
+    });
+    function close() { pop.hidden = true; }
+    function add() {
+      var t = ta.value.trim(); if (!t) { ta.focus(); return; }
+      var q = { id: newId(), quote: cur.quote, where: cur.where, text: t };
+      if (cur.path) { q.path = cur.path; q.occ = cur.occ; }
+      store.quotes.push(q); save(); close(); window.getSelection().removeAllRanges();
+      if (q.path) paintPath(q.path);
+      autoOpen(); refresh();
+    }
+    // while the pointer is down the selection still changes; the toolbar waits for the end of the drag
+    document.addEventListener('pointerdown', function () { down = true; });
+    ['pointerup', 'pointercancel'].forEach(function (ev) { document.addEventListener(ev, function () { down = false; setTimeout(check, 0); }); });
+    document.addEventListener('selectionchange', function () { clearTimeout(timer); timer = setTimeout(function () { if (!down) check(); }, 200); });
+    tb.onmousedown = function (e) { e.preventDefault(); };   // a press on the toolbar must not clear the selection
+    tb.querySelector('[data-t="comment"]').onclick = function () { if (!cur) return; back = null; tb.hidden = true; pop.querySelector('.qq span').textContent = cur.quote; ta.value = ''; place(pop, cur); ta.focus(); };
+    tbEdit.onclick = function () { var c = pickSelection() || cur; if (c && c.editable) startEdit(c); };
+    pop.querySelector('[data-q="add"]').onclick = add;
+    pop.querySelector('[data-q="cancel"]').onclick = close;
+    ta.onkeydown = function (e) { if (e.key === 'Escape') close(); else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) add(); };
+    // select, then type: a printable key replaces the selection, Backspace or Delete removes it
+    document.addEventListener('keydown', function (e) {
+      if (editing) { if (e.key === 'Enter') { e.preventDefault(); finishEdit(true); } else if (e.key === 'Escape') { e.preventDefault(); finishEdit(false); } return; }
+      if (e.key === 'Escape' && !pop.hidden) { close(); return; }
+      var k = e.key, a = document.activeElement, bs;
+      if (k === 'Tab' && !e.shiftKey && !tb.hidden && !tb.contains(a) && !(a && a.closest && a.closest('textarea, input, select, [contenteditable]')) && (bs = tbButtons()).length) { e.preventDefault(); back = a; bs[0].focus({ preventScroll: true }); return; }
+      if (k === 'Escape' && !tb.hidden) { tb.hidden = true; return; }
+      if (k === 'Escape' && !pane.hidden && pane.contains(a) && !e.defaultPrevented) { openPane(false); document.getElementById('rvbtn').focus(); return; }
+      if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || !pop.hidden || !k || !(k.length === 1 || k === 'Backspace' || k === 'Delete')) return;
+      if (a && a.closest && (a.closest('textarea, input, select, [contenteditable]') || (k === ' ' && a.closest('button, a, summary')))) return;
+      var c = pickSelection(); if (!c || !c.editable) return;
+      e.preventDefault(); startEdit(c, k);
+    });
+    // a highlight or a redline opens its entry in the pane
+    document.addEventListener('click', function (e) {
+      var m = e.target.closest && e.target.closest('.qm, .rl'), s = window.getSelection(); if (!m || editing || !m.closest('.wrap') || (s && !s.isCollapsed)) return;
+      var f = m.closest('[data-p]'); showEntry(m.classList.contains('qm') ? 'q:' + m.getAttribute('data-q') : 'e:' + (f ? f.getAttribute('data-p') : ''));
+    }, true);
+    pane.addEventListener('click', function (e) {
+      var t = e.target.closest('button, .rv-e'), row = t && t.closest('.rv-e'); if (!t) return;
+      if (t.classList.contains('rv-close')) openPane(false);
+      else if (t.hasAttribute('data-dgo')) jumpDec(t.getAttribute('data-dgo'));
+      else if (!row || !row.hasAttribute('data-e') || e.target.closest('textarea')) return;
+      else if (t.hasAttribute('data-rm')) { removeEntry(row.getAttribute('data-e')); refresh(); }
+      else if (t.hasAttribute('data-ed')) editText(row, row.getAttribute('data-e'));
+      else jumpTo(row.getAttribute('data-e'));
+    });
+    document.getElementById('rvbtn').onclick = function () { openPane(pane.hidden); };
+    // the field the reader types in stays in sight when it gets the focus, while it grows, and when an on-screen keyboard opens
+    function typed() {
+      var a = document.activeElement; if (!a || !a.closest) return null;
+      return a.classList.contains('editing') ? a : a.tagName !== 'TEXTAREA' ? null : a.closest('#qpop') || (a.closest('.oth') ? a.closest('.optd') : a.classList.contains('rv-ta') ? a : null);
+    }
+    // while the reader types, the pane ends above the on-screen keyboard (--kb) and starts where the visible part starts (--vvt)
+    var fitted = '';
+    function fitKeyboard() {
+      var vv = window.visualViewport, a = document.activeElement, kb = 0, top = 0, ds = document.documentElement.style, now;
+      if (vv && a && a.closest && a.closest('textarea, input, [contenteditable]') && Math.abs((vv.scale || 1) - 1) < 0.01) { kb = Math.max(0, window.innerHeight - vv.offsetTop - vv.height); top = vv.offsetTop; }
+      now = Math.round(kb) + 'px ' + Math.round(top) + 'px'; if (now === fitted) return; fitted = now;
+      ds.setProperty('--kb', Math.round(kb) + 'px'); ds.setProperty('--vvt', Math.round(top) + 'px');
+    }
+    var kt = 0; function keep() { fitKeyboard(); clearTimeout(kt); kt = setTimeout(function () { keepInView(typed()); }, 60); }
+    document.addEventListener('focusin', keep); document.addEventListener('focusout', function () { setTimeout(fitKeyboard, 0); }); document.addEventListener('input', keep);
+    if (window.visualViewport) { window.visualViewport.addEventListener('resize', keep); window.visualViewport.addEventListener('scroll', fitKeyboard); }
+  }
+  /* ---------- respond ---------- */
+  // The bar answers one question: what does the person do next? It shows where they are, and the one
+  // action that fits. `sends` is true when the page can send the response itself; else the action copies it.
+  var barState = { sends: false, confirming: false };
+  function plural(n, w) { return n + ' ' + w + (n > 1 ? 's' : ''); }
+  function updateBar() {
+    var bar = document.getElementById('bar'); if (!bar) return;
+    var sent = document.getElementById('sent'); sent.textContent = ''; sent.className = 'sent';
+    var n = openDecs.length, open = openDecs.filter(function (d) { return store.picks[d.id] == null; }), left = open.length;
+    // only what was not sent yet counts: a sent entry stays in the pane, muted, and leaves the next response
+    var un = unsent(), cnt = function (kind) { return un.filter(function (x) { return x.kind === kind; }).length; }, c = cnt('comment'), ed = cnt('edit'), k = cnt('struck');
+    var notes = [c ? plural(c, 'comment') : '', ed ? plural(ed, 'edit') : '', k ? plural(k, 'struck row') : ''].filter(Boolean);
+    notes = notes.length > 1 ? notes.slice(0, -1).join(', ') + ' and ' + notes[notes.length - 1] : notes.join('');
+    document.getElementById('rvbtn').textContent = 'Review' + (un.length ? ' · ' + un.length : '');
+    var written = c + ed + k + (n - left) > 0, verb = barState.sends ? 'Send' : 'Copy', st, acts;
+    if (barState.confirming) {
+      st = '<b>One more tap locks this design.</b> The agent then starts the work.';
+      acts = [['cancel', 'Cancel', ''], ['confirm', 'Confirm lock', 'ok ask']];
+    } else if (left) {
+      st = left + ' of ' + plural(n, 'decision') + ' to answer' + (notes ? '<span class="bn"> · ' + notes + '</span>' : '') + ' · <a href="#d-' + esc(open[0].id) + '">go to the next</a>';
+      acts = [['send', verb + ' answers', written ? '' : 'off']];
+    } else if (n) {
+      st = (n > 1 ? 'All ' + n + ' decisions answered' : 'The decision is answered') + (notes ? '<span class="bn"> · ' + notes + '</span>' : '');
+      acts = [['send', verb + ' answers', 'send']];
+    } else if (notes) {
+      st = notes.charAt(0).toUpperCase() + notes.slice(1) + ' to send';
+      acts = [['send', verb + ' comments', 'send']];
+    } else if (decBlock) {
+      st = 'Every decision is settled';
+      acts = [['lock', 'Lock design', 'ok']];
+    } else {
+      st = 'Select any words to comment or edit';
+      acts = [['send', verb + ' comments', 'off']];
+    }
+    // what the agent changed comes first: on a phone it is the way to find the changes
+    // (its own span: a phone puts it on the row of the buttons)
+    var cp = changed() && !barState.confirming ? changeParts() : null, cn = cp ? cp.list.length : 0, refocus = document.activeElement && document.activeElement.getAttribute('data-act') === 'chg', chg = '';
+    if (cp && (cn || cp.gone.length)) chg = '<span class="chgs"><button type="button" class="chgbtn" data-act="chg" title="' + (cn ? 'Go to the next change' : 'Show what the agent removed') + '">' + (cn ? (chgAt >= 0 && chgAt < cn ? (chgAt + 1) + ' of ' : '') + plural(cn, 'change') : cp.gone.length + ' removed') + '</button><span class="cdot"> · </span></span>';
+    bar.classList.toggle('confirm', barState.confirming);
+    bar.querySelector('.state').innerHTML = chg + '<span class="st">' + st + '</span>';
+    if (refocus && bar.querySelector('[data-act="chg"]')) bar.querySelector('[data-act="chg"]').focus({ preventScroll: true });
+    bar.querySelector('.acts').innerHTML = acts.map(function (x) { return '<button type="button" class="btn ' + (x[2] === 'off' ? '' : x[2]) + '" data-act="' + x[0] + '"' + (x[2] === 'off' ? ' disabled' : '') + '>' + x[1] + '</button>'; }).join('');
+  }
+
+  function responseMarkdown(lock) {
+    var out = ['# Re: ' + P.title, ''];
+    if (openDecs.length) {
+      out.push('## Decisions');
+      openDecs.forEach(function (d, n) {
+        var i = store.picks[d.id];
+        if (i == null) { out.push((n + 1) + '. [' + d.id + '] ' + strip(d.title) + ' → _not answered_'); return; }
+        if (i === 'other') { out.push((n + 1) + '. [' + d.id + '] ' + strip(d.title) + ' → **Other:** ' + String(store.other[d.id] || '').replace(/\s+/g, ' ').trim() + '  _(recommended was ' + strip(d.options[0].label) + ')_'); return; }
+        var o = d.options[i];
+        out.push((n + 1) + '. [' + d.id + '] ' + strip(d.title) + ' → **' + strip(o.label) + '**' + (i === 0 ? '  _(the recommendation)_' : '  _(recommended was ' + strip(d.options[0].label) + ')_'));
+      });
+      out.push('');
+    }
+    // an edit is the field's path, its place, and the old and the new text as a diff
+    var eds = unsent().filter(function (x) { return x.kind === 'edit'; });
+    if (eds.length) {
+      out.push('## Edits');
+      eds.forEach(function (x, n) { if (n) out.push(''); out.push('`' + x.path + '` (' + x.where + ')', '```diff', '- ' + x.ed.was, '+ ' + x.ed.now, '```'); });
+      out.push('');
+    }
+    var struck = Object.keys(store.struck).filter(function (k) { return store.struck[k] && !sentId('s:' + k); });
+    if (struck.length) {
+      out.push('## Struck');
+      struck.forEach(function (k) { out.push('- ' + store.struck[k]); });
+      out.push('');
+    }
+    var cs = Object.keys(store.comments).filter(function (k) { return store.comments[k] && !sentId('c:' + k); }), qs = store.quotes.filter(function (q) { return !sentId('q:' + q.id); });
+    if (cs.length || qs.length) {
+      out.push('## Comments');
+      cs.forEach(function (k) { out.push('- **' + labelOf(k) + '**'); store.comments[k].split('\n').forEach(function (l) { out.push('  > ' + l); }); });
+      qs.forEach(function (q) { out.push('- **' + q.where + '** › "' + q.quote + '"' + (q.path ? ' (`' + q.path + '`)' : '')); String(q.text || '').split('\n').forEach(function (l) { out.push('  > ' + l); }); });
+      out.push('');
+    }
+    var left = openDecs.filter(function (d) { return store.picks[d.id] == null; }).length;
+    if (!decBlock) return out.join('\n').replace(/\n+$/, '');
+    out.push('## Lock'); out.push(lock ? 'locked' : (openDecs.length ? (left ? 'not yet: ' + left + ' decision(s) not answered' : 'ready: all decisions answered; move them to the settled table and offer the lock') : 'not locked'));
+    return out.join('\n');
+  }
+  function openSheet(lock) {
+    var sheet = document.getElementById('sheet'); sheet.classList.add('show');
+    sheetSnap = snapshot();   // what this response holds: Copy marks it sent
+    var ta = sheet.querySelector('textarea'); ta.value = responseMarkdown(lock); document.getElementById('copied').textContent = '';
+  }
+
+  /* ---------- page ---------- */
+  function render() {
+    // A host that wraps the page in its own document (the claude.ai Artifact tool) leaves the page's <style>,
+    // <title> and <meta> in its <body>; move them to <head> before the body is replaced, or the page loses its CSS.
+    document.body.querySelectorAll('style, title, meta').forEach(function (el) { document.head.appendChild(el); });
+    // the page covers the whole screen of a phone, so the bar can keep clear of the home indicator (env(safe-area-inset-*) in the CSS)
+    var vm = document.querySelector('meta[name="viewport"]'); if (vm && !/viewport-fit/.test(vm.content)) vm.content += ', viewport-fit=cover';
+    P = window.PLAN;
+    if (!P) { document.body.innerHTML = '<p style="padding:24px">No plan data: window.PLAN is missing.</p>'; return; }
+    init();
+    if (P.readonly) document.body.classList.add('readonly');  // a brief for a reviewer: nothing to answer, comment on or lock
+    var h = '<div class="wrap"><h1>' + sp('title', esc(P.title)) + (P.status ? (openDecs.length ? '<a class="tag ' + esc(P.status.badge) + '" href="#decisions"' + pa('status.text') + '>' + esc(P.status.text) + '</a>' : tag(P.status.badge, P.status.text, 'status.text')) : '') + '</h1>';
+    if (P.opening) h += '<p class="opening"' + pa('opening') + '>' + nl(P.opening) + '</p>';
+    if (P.done) h += '<p class="done"><b>Done when</b> ' + sp('done', nl(P.done)) + '</p>';
+    if (P.examples && P.examples.length) h += '<div class="exstrip" role="note"><b>Examples on this page.</b> ' + sp('examplesNote', nl(P.examplesNote)) + P.examples.map(function (e, j) { return '<span class="exb"><b' + pa('examples[' + j + '].name') + '>' + esc(e.name) + '</b>' + sp('examples[' + j + '].text', nl(e.text)) + '</span>'; }).join('') + '</div>';
+    if (P.blocks.length > 4) h += '<nav class="toc" aria-label="Sections">' + P.blocks.map(function (b, i) { var id = b.id || b.kind + (b.kind === 'section' ? i : ''); var label = b.title && b.kind === 'section' ? b.title : (TOC_TITLES[b.kind] || b.title || b.kind); if (b.kind === 'decisions' && openDecs.length) label += ' · ' + openDecs.length + ' open'; return '<a href="#' + esc(id) + '"' + (b.kind === 'section' && b.title ? pa('blocks[' + i + '].title') : '') + '>' + esc(label) + '</a>'; }).join('') + '</nav>';
+    h += P.blocks.map(renderBlock).join('');
+    h += '</div><div class="chgrail" id="chgrail"></div>';
+    h += '<div class="qbar" id="qbar" role="toolbar" aria-label="The selected text" hidden><button type="button" data-t="comment" title="Comment on the selected words"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M3 4h14v9H9l-4 3v-3H3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>Comment</button>' +
+         '<button type="button" data-t="edit" title="Change the selected words (or just type over them)"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M4 16l1-4 8.5-8.5 3 3L8 15zM12 5l3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>Edit</button></div>';
+    h += '<div class="qpop" id="qpop" hidden><blockquote class="qq"><span></span></blockquote><textarea aria-label="Your comment on the selected text" placeholder="What should change, or what is unclear"></textarea><div class="row"><button type="button" class="btn pri" data-q="add">Add comment</button><button type="button" class="btn" data-q="cancel">Cancel</button></div></div>';
+    h += '<div class="bar" id="bar"><span class="state"></span><span class="sent" id="sent" role="status"></span><button type="button" class="btn rvbtn" id="rvbtn" aria-controls="review" aria-expanded="false">Review</button><span class="acts"></span></div>';
+    h += '<aside class="review" id="review" aria-label="Your review" hidden><div class="rv-head"><h2>Your review</h2><button type="button" class="rv-close" aria-label="Close your review"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div><div class="rv-body"></div></aside>';
+    h += '<div class="sheet" id="sheet"><div class="pane"><h2>Your response</h2><p class="sub">Copy this text and paste it in the chat. Your answers, edits and struck rows are decisions; your comments are feedback.</p><textarea readonly aria-label="Your response, as text to paste in the chat"></textarea><div class="row"><button type="button" class="btn pri" id="copy">Copy response</button><button type="button" class="btn" id="close">Close</button><span class="sub" id="copied"></span></div></div></div>';
+    document.body.innerHTML = h;
+    renderMap(); bindStory();
+    bindCalls(document); bindDecisions(document); bindGo(document);
+    decorate(document);
+    // an edit that the agent applied is done: the field now reads as the reader wrote it
+    Object.keys(store.edits).forEach(function (p) {
+      if (fieldText(p) === store.edits[p].now) { delete store.edits[p]; delete store.sent['e:' + p]; paintPath(p); save(); }
+    });
+    bindReview(); if (store.pane) openPane(true, true);
+    document.getElementById('chgrail').onclick = function (e) { var b = e.target.closest('[data-h]'); if (b) openChange(b.getAttribute('data-h')); };
+    if (changed()) {   // the bars follow the text they mark
+      if (window.ResizeObserver) { var ro = new ResizeObserver(layLater); ro.observe(document.body); ro.observe(document.querySelector('.wrap')); }
+      window.addEventListener('resize', layLater); document.addEventListener('toggle', layLater, true);   // a fold opens or shuts
+      document.addEventListener('scroll', function (e) { if (e.target.closest && e.target.closest('.wrap')) layLater(); }, true);   // a table or a diagram that scrolls sideways
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(layLater);
+    }
+    document.getElementById('copy').onclick = function () {
+      var ta = document.querySelector('#sheet textarea'); ta.select();
+      markSent(sheetSnap); refresh();   // what the reader copies counts as sent
+      var done = function () { document.getElementById('copied').textContent = 'copied'; };
+      if (navigator.clipboard) navigator.clipboard.writeText(ta.value).then(done, function () { document.execCommand('copy'); done(); }); else { document.execCommand('copy'); done(); }
+    };
+    document.getElementById('close').onclick = function () { document.getElementById('sheet').classList.remove('show'); if (stale) location.reload(); };
+    // A page that is served can send the response itself, and reloads when a newer page takes its place.
+    // A page opened as a file cannot: its action copies the response, for the person to paste in the chat.
+    var stale = false, note = document.getElementById('sent'), bar = document.getElementById('bar');
+    // the review pane ends where the bar starts, so it never covers the bar
+    var barH = function () { document.documentElement.style.setProperty('--barh', bar.offsetHeight + 'px'); };
+    if (window.ResizeObserver) new ResizeObserver(barH).observe(bar); barH();
+    function send(lock) {
+      var snap = snapshot();
+      note.textContent = 'Sending…';
+      fetch('_respond', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: responseMarkdown(lock) }).then(function (r) { return r.ok ? r.json() : Promise.reject(); }).then(function (j) {
+        // The response is kept until the agent reads it, so an agent that is at work is not a failure.
+        markSent(snap); updateBar();
+        note.classList.toggle('locked', !!lock); note.textContent = (lock ? 'Locked. ' : 'Sent. ') + (j.listening ? 'The agent has it.' : 'The agent reads it when it is free.');
+      }).catch(function () { note.textContent = ''; openSheet(lock); document.getElementById('copied').textContent = 'Could not send. Copy this and paste it in the chat.'; });
+    }
+    function confirmLock(on) { barState.confirming = on; updateBar(); bar.querySelector(on ? '[data-act="confirm"]' : '[data-act="lock"]').focus(); }
+    bar.addEventListener('click', function (e) {
+      var act = e.target.getAttribute && e.target.getAttribute('data-act'); if (!act) return;
+      if (act === 'send') { if (barState.sends) send(false); else openSheet(false); }
+      // a lock starts the work, so the bar asks once before it sends
+      else if (act === 'lock') { if (barState.sends) confirmLock(true); else openSheet(true); }
+      else if (act === 'cancel') confirmLock(false);
+      else if (act === 'chg') nextChange();
+      else if (act === 'confirm') { barState.confirming = false; updateBar(); send(true); }
+    });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && barState.confirming) confirmLock(false); });
+    if (/^https?:$/.test(location.protocol) && window.fetch) {
+      fetch('_respond', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+        if (j && j.listening != null) { barState.sends = true; updateBar(); }
+      }).catch(function () {});
+      var loaded = Date.parse(document.lastModified);
+      setInterval(function () {
+        fetch(location.pathname + location.search, { method: 'HEAD', cache: 'no-store' }).then(function (r) {
+          var m = r.ok && Date.parse(r.headers.get('Last-Modified') || '');
+          if (!m || !(m > loaded)) return;
+          if (document.getElementById('sheet').classList.contains('show')) stale = true; else location.reload();
+        }).catch(function () {});
+      }, 3000);  // a newer page shows within about 3 s; one HEAD request each time is cheap
+    }
+    labelTables(); new MutationObserver(labelTables).observe(document.body, { childList: true, subtree: true });
+    // on a phone a diagram fits the width; this button changes it to the full size, which scrolls sideways
+    document.addEventListener('click', function (e) {
+      var t = e.target.closest ? e.target.closest('.fitbtn') : null; if (!t) return;
+      var big = t.nextElementSibling.classList.toggle('big'); t.setAttribute('aria-pressed', String(big)); t.textContent = big ? 'Fit to screen' : 'Enlarge';
+    });
+    document.querySelectorAll('.dwrap').forEach(function (wrap) {
+      var cardEl = wrap.parentNode, frame = wrap.firstChild, blk = P.blocks[+wrap.getAttribute('data-b')], full = cardEl.querySelector('.dfull');
+      function press(btn) { btn.parentNode.querySelectorAll('button').forEach(function (o) { o.setAttribute('aria-pressed', String(o === btn)); }); }
+      cardEl.querySelectorAll('[data-k]').forEach(function (t) { t.addEventListener('click', function () { press(t); frame.srcdoc = blk.options[+t.getAttribute('data-k')].srcdoc; }); });
+      cardEl.querySelectorAll('[data-w]').forEach(function (t) { t.addEventListener('click', function () { press(t); frame.style.maxWidth = t.getAttribute('data-w'); }); });
+      function setFull(on) { cardEl.classList.toggle('full', on); document.documentElement.classList.toggle('dlock', on); full.textContent = on ? 'Close' : 'Full size'; }
+      full.addEventListener('click', function () { setFull(!cardEl.classList.contains('full')); });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setFull(false); });
+    });
+    document.querySelectorAll('.toc a').forEach(function (l) { l.addEventListener('click', function () { var d = document.querySelector(l.getAttribute('href') + ' details.fold'); if (d && !l.getAttribute('href').match(/decisions/)) d.open = true; }); });
+    updateBar();
+    var start = (location.hash || '').slice(1);
+    if (N[start] && start !== (mapBlock && mapBlock.root)) openDirect(start);
+    window.addEventListener('hashchange', function () { var id = (location.hash || '').slice(1); if (N[id] && id !== mapBlock.root) openDirect(id); else if (!id && current) goHome(); });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', render); else render();
+})();
+
+</script>
+</body></html>

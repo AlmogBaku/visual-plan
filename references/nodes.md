@@ -68,7 +68,7 @@ render folded to their title and `summary`; `fold: true` or `false` on a block o
 
 { kind: "map", note: "one hint sentence under the map",
   story: { lead: "Follow one message. Ann writes at 23:00 and picks 09:00.",
-           steps: [ { node: "composer", text: "one sentence about that case" } ] },   // one step for each box, in order
+           steps: [ { node: "composer", text: "one sentence about that case" } ] },   // optional: one step for each box the case goes through
   legend: [ ["ai", "uses an LLM"], ["code", "plain code"], ["ext", "outside service"], ["data", "data in / out"], ["exists", "exists today, not changed"] ],
   root: "map", nodes: { /* id → node, see Nodes */ } }
 
@@ -82,7 +82,7 @@ render folded to their title and `summary`; `fold: true` or `false` on a block o
 { kind: "data", cards: [ { badge: "exists", title: "The row", html: "… <pre>one migration</pre> …" } ] }
 
 { kind: "decisions",
-  settled: [ { decision: "…", from: "…", considered: "…" } ],
+  settled: [ { decision: "…", from: "…", considered: "…" } ],   # considered: only when one was weighed
   open: [ { id: "limit", title: "How many per user", context: "<b>Problem.</b> … <b>Why now:</b> … <b>Known:</b> … <b>Affected:</b> …",
             options: [ { label: "A · 50", how: "…", gains: "…", costs: "…", effort: "…", reversible: "…" }, { label: "B · 500", … } ] } ] }
   // the first option is the recommendation; the runtime badges it

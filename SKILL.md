@@ -1,6 +1,6 @@
 ---
 name: visual-plan
-description: Write the design decision for one change as one interactive HTML page that reads as one story — how it works today, a zoomable map of the proposed design with one example followed through it, the decisions with clickable options, what is out — for the person who locks it. Use when invoked by name (/visual-plan, "make a visual plan", "visual plan for …"), or when a planning or explainer skill asks for its interactive page. Not a task list — the implementation plan is a separate document written after the lock.
+description: Write the kickoff for one change as one interactive HTML page that reads as one story — how it works today, a map of the core design, the core decisions with clickable options, what is out — for the person who locks it and the peers they show it to. Use when invoked by name (/visual-plan, "make a visual plan", "visual plan for …"), or when a planning or explainer skill asks for its interactive page. Not a task list — the implementation plan is a separate document written after the lock.
 ---
 
 # visual-plan
@@ -17,16 +17,23 @@ setup uses.
   runtime/visualplan.css  visualplan.js   ← one runtime; the pack inlines them
   runtime/pack.mjs              ← lint + compose → one self-contained HTML file; `--reviewer` → the reviewer's brief
   runtime/vendor/js-yaml.js     ← the YAML parser (MIT), so the pack needs only node
-  examples/example.yaml         ← a full synthetic plan, open: the content file
-  examples/example.html         ← what `pack.mjs example.yaml` makes from it
+  examples/short.yaml           ← a short synthetic plan, open: what most pages look like
+  examples/example.yaml         ← a full synthetic plan for a complex change, open: the content file
+  examples/*.html               ← what `pack.mjs` makes from each
 ```
 
 ## What the page is, and is not
 
-- **It is the definitive design, told as one story.** What breaks, how it works today, how it works
-  after, what the person must decide, what is out. The map is the spine: the target state, with one real
-  case followed through it, a step for each box. Decisions are one block: a reader who skips them still
-  learns the design.
+- **It is the kickoff for one change, told as one story.** The core only: what breaks, how it works
+  today, the core design after, the core decisions, what is out. The person and the agent agree on what
+  matters here, and the person can show the page to peers as the kickoff document. The map is the spine:
+  the target state. Decisions are one block: a reader who skips them still learns the design.
+- **The less critical detail waits for the plan.** Non-functional aspects, minor features, edge cases and
+  complete inventories need no kickoff: they go to the implementation plan after the lock. The test for
+  every box, zoom, step and card: it changes what is built, or a peer at the kickoff is lost without it.
+- **Its size follows the task.** A change whose brief is ten lines in the chat is one diagram and a few
+  lines on the page. A short page is a correct page. When a brief exists, the page holds that brief and
+  nothing more: it adds the drawing and the clickable options, never content.
 - **It is written for a colleague** who knows the project but not everything about it. It is short and
   clear, and it gives that reader the full picture. Say the fact, not the scene before it: "PostBox cannot
   schedule messages", not "A person who writes at night wants the message to arrive in the morning".
@@ -37,7 +44,7 @@ setup uses.
   not exist yet, no task lists, no who-does-what. File references appear only as evidence about today's
   code: in *current state*, and in the *known* facts of a decision.
 - **One fact, one place.** A rule lives in the zoom or block that owns it and nowhere else; the settled
-  table holds only decisions that had a real alternative, the scope only what is out.
+  table holds only decisions, the scope only what is out.
 - **It holds only what this plan does.** A related thing appears only when the plan depends on it, and
   only the part it uses: "the tray uses ACP's session/fork", not a tour of the gateway. So no box on the
   map for an unchanged neighbour (draw it as a labelled edge), no term the plan does not add or rename, no
@@ -45,8 +52,9 @@ setup uses.
   state is the one place for today, and it lists only what the plan replaces.
 - **It is not a ledger.** No "was", "dropped", "previously", no dates or attributions in the body.
   History lives in the chat and in the version labels.
-- **Nuance lives in the zoom.** A rule or a limit that belongs to one layer is explained in that layer's
-  zoom. Titles, one lead-in per block and the story steps are the only narrative text.
+- **A zoom holds a core rule, or it does not exist.** A box opens only when it holds a rule of the core
+  design that the map cannot show; that rule is explained there. A box with nothing more to say has its one
+  line and no view. Titles, one lead-in per block and the story steps are the only narrative text.
 - **The person owns every fork.** Recommend; never preselect, never lock on their behalf.
 - **It stays small, and does not grow by edits.** It names concepts, not values: ports, header names,
   env vars and config keys go to the implementation plan. The pack reports the size and its change since
@@ -54,8 +62,8 @@ setup uses.
 
 ## Sections
 
-The story, always written, in this order: **opening and done** · **today** · **map** (with its story) ·
-**decisions** · **scope**. Every block has a title that says its point; the titles alone tell the design.
+The story, always written, in this order: **opening and done** · **today** · **map** · **decisions** ·
+**scope**. The map has a case followed through it only when the brief has one. Every block has a title that says its point; the titles alone tell the design.
 
 Extras, each written only when its test is true, then folded: **terms** · **traces** · **constraints** ·
 **data models** · **risks and behaviour changes** · **reused** · **design reference** (open).
@@ -99,11 +107,17 @@ conversation, not the YAML, the HTML, or the lint rounds. When the runtime has s
 Agent tool; Codex: a spawned agent), the main session does steps 1, 6, 7 and 8 and gives steps 2 to 5 to
 one **page builder**:
 
-- **It receives** the brief's content, not a draft page: the opening, what is true when the change is
-  done, today's parts it replaces (with file references), the design parts and how they connect, one real
-  case to follow, the decisions (settled, and open with their options and the recommendation), the scope,
-  the retired terms, the output path, and this skill's directory; and the mockup files with their option
-  labels only when the plan has a mockup. A plan with no mockup has no design block.
+- **It receives** the brief as the person read it, word for word, when one exists; the main session does
+  not write a longer outline for it. The builder transcribes: every box, zoom, step and card traces to a
+  sentence of the brief, and it adds only the diagram's layout and the option panels. Each item stays
+  the kind of thing the brief made it (a settled decision stays in the settled table, a constraint stays
+  a constraint), and a field the brief has nothing for stays empty: a settled row whose brief names no
+  rejected alternative has no `considered`. With no brief, it
+  receives the brief's content, not a draft page: the opening, what is true when the change is done,
+  today's parts it replaces (with file references), the core design parts and how they connect, the
+  decisions (settled, and open with their options and the recommendation), the scope and the retired
+  terms. In both cases: the output path and this skill's directory; and the mockup files with their
+  option labels only when the plan has a mockup. A plan with no mockup has no design block.
 - **It does** steps 2 to 5: reads `references/`, writes `plan.yaml`, packs, and fixes every lint error
   itself until the pack reports 0 errors. It never opens the page in a browser: opening is step 6, in the
   main session.
@@ -175,7 +189,8 @@ reopens a decision and the page goes back to the open state.
 
 ## Anti-patterns
 
-Code in the plan · ledger wording · an invented platform mechanism · two vocabularies for one thing ·
+Code in the plan · a page longer than its brief · a zoom, a case or a card written to fill a slot ·
+ledger wording · an invented platform mechanism · two vocabularies for one thing ·
 marks on a trace when all code is new · a constraint without its reason · a mechanism dropped without
 reading its code · mechanisms drawn beside the flow instead of in it · a tag that is not a badge · a
 section added without asking · an extra written because it can be filled · a second paragraph of narrative ·
