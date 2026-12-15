@@ -114,6 +114,22 @@ if (mapBlock) {
   for (const id of Object.keys(N)) { if (!depth[id]) warn('map: node "' + id + '" is not reachable from the root'); else if (depth[id] > 3) err('map: node "' + id + '" is at depth ' + depth[id] + '; the cap is 3'); }
 }
 
+// ---- plain-text fields: the runtime escapes these itself, so an entity written in one is shown as typed
+// (`&lt;name&gt;` on the page). The HTML fields (opening, sub, one, text, html, notes) take entities as usual.
+const ENTITY = /&(?:[a-z][a-z0-9]*|#\d+|#x[0-9a-f]+);/i;
+const plainText = (v, path) => { if (typeof v === 'string' && ENTITY.test(v)) err('plain-text field at ' + path + ' holds the entity "' + v.match(ENTITY)[0] + '"; this field is not HTML, so write the character itself, for example < and &'); };
+plainText(P.title, 'title');
+plainText((P.status || {}).text, 'status.text');
+if (mapBlock) for (const id of Object.keys(mapBlock.nodes || {})) {
+  const n = mapBlock.nodes[id], v = n.view || {}, at = 'blocks.map.nodes.' + id;
+  plainText(n.title, at + '.title'); plainText(n.sub, at + '.sub');
+  (v.boxes || []).forEach((b, i) => { for (const f of ['title', 'sub', 'part']) plainText(b[f], at + '.view.boxes[' + i + '].' + f); });
+  (v.parts || []).forEach((p, i) => (p || []).slice(1, 3).forEach((x, j) => plainText(x, at + '.view.parts[' + i + '][' + (j + 1) + ']')));
+  (v.states || []).forEach((p, i) => (p || []).slice(0, 2).forEach((x, j) => plainText(x, at + '.view.states[' + i + '][' + j + ']')));
+  (v.arrows || []).forEach((p, i) => (p || []).forEach((x, j) => plainText(x, at + '.view.arrows[' + i + '][' + j + ']')));
+}
+for (const b of P.blocks.filter((x) => x.kind === 'design')) (b.options || []).forEach((o, i) => plainText(o.label, 'blocks.design.options[' + i + '].label'));
+
 const dec = P.blocks.find((b) => b.kind === 'decisions');
 if (dec) {
   for (const d of dec.open || []) {
