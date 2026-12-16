@@ -95,7 +95,7 @@ render folded to their title and `summary`; `fold: true` or `false` on a block o
 { kind: "section", title: "…", wide: true, cards: [ { title: "…", html: "…" } ] }   // a generic extra; wide: one card per line
 ```
 
-Every `html`, `text`, `one` and note field is HTML, also the `text` of an example. The names are plain text: the page `title`, `status.text`, a node's `title` and `sub`, and every box title, part, state and arrow label take the character itself (`<name>`, `&`), never an entity (`&lt;`). The pack decodes the common entities in these fields and warns; one it cannot decode is an error. A `section` with
+Every `html`, `text`, `one` and note field is HTML, also the `text` of an example. A `section` with
 `wide: true` puts one card on each line, for wide tables. A `design` block names the mockup file
 beside the plan, or one `{ label, file }` for each option of an open visual decision, with the labels of
 that decision's options. The pack checks each file exists, runs the lint without it, and inlines it into
