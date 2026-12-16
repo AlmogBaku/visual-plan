@@ -114,6 +114,30 @@ if (mapBlock) {
   for (const id of Object.keys(N)) { if (!depth[id]) warn('map: node "' + id + '" is not reachable from the root'); else if (depth[id] > 3) err('map: node "' + id + '" is at depth ' + depth[id] + '; the cap is 3'); }
 }
 
+// ---- plain-text fields: the runtime escapes these itself, so an entity written in one would be shown as
+// typed (`&lt;name&gt;` on the page). The pack decodes one level of the common entities in place and warns; an
+// entity it cannot decode is an error. The HTML fields (opening, sub, one, text, html, notes) take entities as usual.
+const ENTITY = /&(?:[a-z][a-z0-9]*|#\d+|#x[0-9a-f]+);/gi;
+const BASIC = { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'", nbsp: '\u00a0', middot: '\u00b7', rarr: '\u2192', larr: '\u2190', mdash: '\u2014', ndash: '\u2013', hellip: '\u2026' };
+const decode = (e) => { const m = /^&(?:#x([0-9a-f]+)|#(\d+)|([a-z][a-z0-9]*));$/i.exec(e); return m[1] ? String.fromCodePoint(parseInt(m[1], 16)) : m[2] ? String.fromCodePoint(+m[2]) : BASIC[m[3]]; };
+const plainText = (o, k, path) => {
+  const v = o && o[k]; if (typeof v !== 'string') return;
+  const found = v.match(ENTITY); if (!found) return;
+  const bad = found.filter((e) => decode(e) === undefined);
+  if (bad.length) { err('plain-text field at ' + path + ' holds the entity "' + bad[0] + '", which the pack cannot decode; this field is not HTML, so write the character itself'); return; }
+  o[k] = v.replace(ENTITY, decode);
+  warn('plain-text field at ' + path + ' held ' + found.join(' ') + '; decoded to "' + o[k] + '" (the field is not HTML: write the character itself)');
+};
+plainText(P, 'title', 'title');
+plainText(P.status, 'text', 'status.text');
+if (mapBlock) for (const id of Object.keys(mapBlock.nodes || {})) {
+  const n = mapBlock.nodes[id], v = n.view || {}, at = 'blocks.map.nodes.' + id;
+  plainText(n, 'title', at + '.title'); plainText(n, 'sub', at + '.sub');
+  (v.boxes || []).forEach((b, i) => { for (const f of ['title', 'sub', 'part']) plainText(b, f, at + '.view.boxes[' + i + '].' + f); });
+  for (const [list, from, to] of [['parts', 1, 3], ['states', 0, 2], ['arrows', 0, 3]]) (v[list] || []).forEach((p, i) => { if (Array.isArray(p)) for (let j = from; j < Math.min(to, p.length); j++) plainText(p, j, at + '.view.' + list + '[' + i + '][' + j + ']'); });
+}
+for (const b of P.blocks.filter((x) => x.kind === 'design')) (b.options || []).forEach((o, i) => plainText(o, 'label', 'blocks.design.options[' + i + '].label'));
+
 const dec = P.blocks.find((b) => b.kind === 'decisions');
 if (dec) {
   for (const d of dec.open || []) {
