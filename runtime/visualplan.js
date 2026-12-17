@@ -28,9 +28,15 @@
   // next to a block tag, so HTML written over several lines renders as before.
   var BLOCKTAG = '(?:p|div|ul|ol|li|table|tr|td|th|dl|dt|dd|h[1-6]|section|pre|br|tbody|thead|tfoot|caption|blockquote|details|summary|figure|hr)\\b';
   var AFTER_BLOCK = new RegExp('(<\\/?' + BLOCKTAG + '[^>]*>)(?:<br>)+', 'gi'), BEFORE_BLOCK = new RegExp('(?:<br>)+(?=<\\/?' + BLOCKTAG + ')', 'gi');
+  // Text fields may carry structural markup (the BLOCKTAG set, plus <pre>/<svg>), never script: strip
+  // script elements, event-handler attributes and javascript:/data: URLs before they reach innerHTML.
+  function noscript(s) {
+    return s.replace(/<script\b[\s\S]*?<\/script\s*>/gi, '').replace(/<\/?(?:script|iframe|object|embed|style)\b[^>]*>/gi, '')
+      .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '').replace(/((?:href|src|xlink:href)\s*=\s*)(["']?)\s*(?:javascript|data):[^"'>\s]*/gi, '$1$2#');
+  }
   function nl(s) {
     if (s == null) return '';
-    return String(s).split(/(<pre[\s\S]*?<\/pre>|<svg[\s\S]*?<\/svg>)/i).map(function (part, i) {
+    return noscript(String(s)).split(/(<pre[\s\S]*?<\/pre>|<svg[\s\S]*?<\/svg>)/i).map(function (part, i) {
       return i % 2 ? part : part.replace(/[ \t]*\n[ \t]*/g, '<br>').replace(AFTER_BLOCK, '$1').replace(BEFORE_BLOCK, '');
     }).join('').replace(/^(?:<br>)+|(?:<br>)+$/g, '');
   }
