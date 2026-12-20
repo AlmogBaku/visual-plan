@@ -51,7 +51,8 @@ review:
 
 A top-level `profile: explainer` switches the lint for a page about an existing system: only `map` and
 `terms` are required, every other section is a `section` block, nothing folds, and the page can use
-`examplesNote` with `examples` and a map `walkthrough`. The default is `profile: plan`.
+`examplesNote` with `examples` and a map `walkthrough`. A `profile: kickoff` page shows its top-level
+`request` as a quotation above every block. The default is `profile: plan`.
 
 The shapes below are written as JSON-like YAML for brevity; both styles are valid YAML.
 
@@ -90,6 +91,7 @@ render folded to their title and `summary`; `fold: true` or `false` on a block o
 { kind: "risks", risks: ["…"], changes: ["…"] }
 { kind: "scope", outside: ["…"], inside: ["work the map does not show, optional"] }
 { kind: "reused", items: ["…"] }
+{ kind: "proposed", items: ["<b>Proof:</b> …", "…"] }   // kickoff: lines the reader can strike; a struck line comes back under ## Struck
 { kind: "design", file: "alm-48.design.html", sub: "…" }   // the mockup beside the plan; the pack inlines it
 { kind: "design", sub: "…", options: [ { label: "A · Menu", file: "a.design.html" }, { label: "B · Inline", file: "b.design.html" } ] }   // one tab for each option of an open visual decision
 { kind: "section", title: "…", wide: true, cards: [ { title: "…", html: "…" } ] }   // a generic extra; wide: one card per line

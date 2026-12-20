@@ -91,6 +91,13 @@ describes. `explainer` is for a page about an existing system (for example, writ
 only `map` and `terms` are required, file references are allowed anywhere, the STE word checks are off,
 and the page has no Lock. The explainer's own style rules come from the skill that writes it.
 
+`kickoff` is for the short document that starts the work: the request, word for word, then only the
+parts this work needs, in the order the kickoff gives them. No block is fixed and none is required: a
+small kickoff can be three decisions and two proposed lines. The top-level `request` is required, and
+`opening` and `done` are not. The word, code and size lints stay on; the reviewer's brief is a plan's
+only. The page adds nothing to the kickoff it shows: each decision, proposal and line is the kickoff's
+own, in its words, and the page adds only the options to click, the lines to strike and the Lock.
+
 ## Words
 
 Write in ASD-STE100 Simplified Technical English: one topic per sentence, active voice, present tense,

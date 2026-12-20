@@ -87,6 +87,10 @@
              '<div class="dwrap" data-b="' + i + '"><iframe class="design" sandbox="allow-scripts allow-forms allow-modals" title="' + esc(b.title || 'Design reference') + '" srcdoc="' + esc(dopts[0].srcdoc || '') + '"></iframe></div>', 'Design reference'); break;
       case 'reused':
         h += card(id, list(b.items, bp + '.items'), 'Reused'); break;
+      case 'proposed':
+        // the author's proposals: a line the reader strikes comes back in the response, as a struck call row does
+        h += '<div class="calls prop"' + ca(id, strip(b.title || 'Proposed')) + '><div class="cl-rows">' + b.items.map(function (t, k) { var rk = id + '#' + k; return '<div class="cl-row m-ctx' + (store.struck[rk] ? ' struck' + (sentId('s:' + rk) ? ' sent' : '') : '') + '" data-row="' + esc(rk) + '" data-name="' + esc(strip(t)) + '"><span class="cl-rail" title="Strike this row"></span><span class="cl-nm"' + pa(bp + '.items[' + k + ']') + '>' + nl(t) + '</span></div>'; }).join('') + '</div></div>';
+        break;
       default:
         h += '<div class="grid2' + (b.wide ? ' wide' : '') + '">' + (b.cards || []).map(function (c, j) { return card(id + '/' + j, (c.title ? '<h3' + pa(bp + '.cards[' + j + '].title') + '>' + c.title + '</h3>' : '') + sp(bp + '.cards[' + j + '].html', nl(c.html)), strip(c.title || '')); }).join('') + '</div>';
     }
@@ -125,11 +129,11 @@
       h += '<h3 class="openhead">Open decisions · ' + b.open.length + '</h3><p class="sub">Click an option to see its details. Press <b>Choose</b> to answer. The first option is the recommendation.</p>';
       b.open.forEach(function (d, n) {
         var pick = store.picks[d.id], op = bp + '.open[' + n + ']';
-        h += '<div class="dec" id="d-' + esc(d.id) + '" data-dec="' + esc(d.id) + '"' + ca('decision/' + d.id, 'Decision ' + (n + 1) + ' · ' + strip(d.title)) + '><h3>' + tag(pick != null ? 'answered' : 'open') + (n + 1) + ' · ' + sp(op + '.title', d.title) + '</h3><p class="ctx"' + pa(op + '.context') + '>' + nl(d.context).replace(/(?:\s|<br>)*<b>(Why now|Known|Affected)/g, '<br><b>$1') + '</p><div class="opts">';
+        h += '<div class="dec" id="d-' + esc(d.id) + '" data-dec="' + esc(d.id) + '"' + ca('decision/' + d.id, 'Decision ' + (n + 1) + ' · ' + strip(d.title)) + '><h3>' + tag(pick != null ? 'answered' : 'open') + (n + 1) + ' · ' + sp(op + '.title', d.title) + '</h3>' + (d.context ? '<p class="ctx"' + pa(op + '.context') + '>' + nl(d.context).replace(/(?:\s|<br>)*<b>(Why now|Known|Affected)/g, '<br><b>$1') + '</p>' : '') + '<div class="opts">';
         d.options.forEach(function (o, i) {
           var chosen = pick === i, oo = op + '.options[' + i + ']';
           h += '<button type="button" class="opt" data-i="' + i + '" aria-expanded="' + (i === 0 && pick == null) + '">' + (i === 0 ? tag('recommended') : '') + sp(oo + '.label', o.label) + (chosen ? '<span class="pick">✓ your answer</span>' : '') + '</button>' +
-               '<div class="optd' + ((i === 0 && pick == null) || chosen ? ' show' : '') + '"><dl><dt>How</dt><dd' + pa(oo + '.how') + '>' + nl(o.how) + '</dd><dt>Gains</dt><dd' + pa(oo + '.gains') + '>' + nl(o.gains) + '</dd><dt>Costs</dt><dd' + pa(oo + '.costs') + '>' + nl(o.costs) + '</dd><dt>Effort / risk</dt><dd' + pa(oo + '.effort') + '>' + nl(o.effort) + '</dd><dt>Reversible?</dt><dd' + pa(oo + '.reversible') + '>' + nl(o.reversible) + '</dd></dl><button type="button" class="btn choose" data-i="' + i + '">' + (chosen ? 'Chosen · undo' : 'Choose this option') + '</button></div>';
+               '<div class="optd' + ((i === 0 && pick == null) || chosen ? ' show' : '') + '"><dl>' + [['how', 'How'], ['gains', 'Gains'], ['costs', 'Costs'], ['effort', 'Effort / risk'], ['reversible', 'Reversible?']].map(function (f) { return o[f[0]] ? '<dt>' + f[1] + '</dt><dd' + pa(oo + '.' + f[0]) + '>' + nl(o[f[0]]) + '</dd>' : ''; }).join('') + '</dl><button type="button" class="btn choose" data-i="' + i + '">' + (chosen ? 'Chosen · undo' : 'Choose this option') + '</button></div>';
         });
         h += '<button type="button" class="opt other" data-i="other" aria-expanded="' + (pick === 'other') + '">Other…' + (pick === 'other' ? '<span class="pick">✓ your answer</span>' : '') + '</button>' +
              '<div class="optd' + (pick === 'other' ? ' show' : '') + '"><label class="oth">Your own answer<textarea rows="3" aria-label="Your own answer to decision ' + (n + 1) + '">' + esc(pick === 'other' ? store.other[d.id] : '') + '</textarea></label><button type="button" class="btn use">' + (pick === 'other' ? 'Chosen · undo' : 'Use this answer') + '</button></div>';
@@ -409,7 +413,7 @@
   function quoteById(id) { return store.quotes.filter(function (q) { return q.id === id; })[0]; }
 
   // Page order: each plan field gets its place in the data; the top level, a block and a node list their keys in the order the page shows them.
-  var TOP = ['title', 'status', 'opening', 'done', 'examplesNote', 'examples', 'blocks'], BLOCKFIRST = ['title', 'summary', 'sub', 'label'], NODEFIRST = ['badges', 'title', 'one', 'in', 'view', 'notes', 'out', 'exampleLabel', 'example'];
+  var TOP = ['title', 'status', 'request', 'opening', 'done', 'examplesNote', 'examples', 'blocks'], BLOCKFIRST = ['title', 'summary', 'sub', 'label'], NODEFIRST = ['badges', 'title', 'one', 'in', 'view', 'notes', 'out', 'exampleLabel', 'example'];
   function orderPlan() {
     var seq = 0;
     (function walk(v, path) {
@@ -1101,6 +1105,7 @@
     init();
     if (P.readonly) document.body.classList.add('readonly');  // a brief for a reviewer: nothing to answer, comment on or lock
     var h = '<div class="wrap"><h1>' + sp('title', esc(P.title)) + (P.status ? (openDecs.length ? '<a class="tag ' + esc(P.status.badge) + '" href="#decisions"' + pa('status.text') + '>' + esc(P.status.text) + '</a>' : tag(P.status.badge, P.status.text, 'status.text')) : '') + '</h1>';
+    if (P.request) h += '<blockquote class="request"' + pa('request') + '>' + nl(esc(P.request)) + '</blockquote>';
     if (P.opening) h += '<p class="opening"' + pa('opening') + '>' + nl(P.opening) + '</p>';
     if (P.done) h += '<p class="done"><b>Done when</b> ' + sp('done', nl(P.done)) + '</p>';
     if (P.examples && P.examples.length) h += '<div class="exstrip" role="note"><b>Examples on this page.</b> ' + sp('examplesNote', nl(P.examplesNote)) + P.examples.map(function (e, j) { return '<span class="exb"><b' + pa('examples[' + j + '].name') + '>' + esc(e.name) + '</b>' + sp('examples[' + j + '].text', nl(e.text)) + '</span>'; }).join('') + '</div>';

@@ -420,3 +420,6 @@ details.fold[open] > summary { margin-bottom: 12px; }
 }
 /* a read-only page (the reviewer's brief) has no bar and no comment tools */
 .readonly .bar,.readonly .qbar,.readonly .qpop,.readonly .chgrail,.readonly .review{display:none !important}
+/* a kickoff: the request, word for word, and the proposals as lines the reader can strike */
+.request { margin: 0 0 18px; padding: 8px 16px; border-left: 3px solid var(--line); font-size: 17px; max-width: 72ch; }
+.calls.prop { font: 15px/1.5 var(--body); } .calls.prop .cl-row { white-space: normal; padding-top: 3px; padding-bottom: 3px; }
