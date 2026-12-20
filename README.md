@@ -79,7 +79,7 @@ nothing is open, you lock it, and only then does the implementation plan get wri
 > On the bundled example, the page builder reads and writes about 15k tokens (references plus the content file) and returns about 0.2k. Runtimes without subagents build the page inline.
 
 > [!TIP]
-> Planning skills can call it too. Any skill that wants an interactive brief can ask visual-plan for the page and name where the locked HTML is saved.
+> Planning skills can call it too. Any skill that wants an interactive kickoff can ask visual-plan for the page and name where the locked HTML is saved.
 
 ### The pack
 

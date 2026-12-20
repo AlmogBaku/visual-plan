@@ -31,8 +31,8 @@ setup uses.
 - **The less critical detail waits for the plan.** Non-functional aspects, minor features, edge cases and
   complete inventories need no kickoff: they go to the implementation plan after the lock. The test for
   every box, zoom, step and card: it changes what is built, or a peer at the kickoff is lost without it.
-- **Its size follows the task.** A change whose brief is ten lines in the chat is one diagram and a few
-  lines on the page. A short page is a correct page. When a brief exists, the page holds that brief and
+- **Its size follows the task.** A change whose kickoff is ten lines in the chat is one diagram and a few
+  lines on the page. A short page is a correct page. When a kickoff exists, the page holds that kickoff and
   nothing more: it adds the drawing and the clickable options, never content.
 - **It is written for a colleague** who knows the project but not everything about it. It is short and
   clear, and it gives that reader the full picture. Say the fact, not the scene before it: "PostBox cannot
@@ -108,13 +108,13 @@ conversation, not the YAML, the HTML, or the lint rounds. When the runtime has s
 Agent tool; Codex: a spawned agent), the main session does steps 1, 6, 7 and 8 and gives steps 2 to 5 to
 one **page builder**:
 
-- **It receives** the brief as the person read it, word for word, when one exists; the main session does
+- **It receives** the kickoff as the person read it, word for word, when one exists; the main session does
   not write a longer outline for it. The builder transcribes: every box, zoom, step and card traces to a
-  sentence of the brief, and it adds only the diagram's layout and the option panels. Each item stays
-  the kind of thing the brief made it (a settled decision stays in the settled table, a constraint stays
-  a constraint), and a field the brief has nothing for stays empty: a settled row whose brief names no
-  rejected alternative has no `considered`. With no brief, it
-  receives the brief's content, not a draft page: the opening, what is true when the change is done,
+  sentence of the kickoff, and it adds only the diagram's layout and the option panels. Each item stays
+  the kind of thing the kickoff made it (a settled decision stays in the settled table, a constraint stays
+  a constraint), and a field the kickoff has nothing for stays empty: a settled row whose kickoff names no
+  rejected alternative has no `considered`. With no kickoff, it
+  receives the kickoff's content, not a draft page: the opening, what is true when the change is done,
   today's parts it replaces (with file references), the core design parts and how they connect, the
   decisions (settled, and open with their options and the recommendation), the scope and the retired
   terms. In both cases: the output path and this skill's directory; and the mockup files with their
@@ -190,7 +190,7 @@ reopens a decision and the page goes back to the open state.
 
 ## Anti-patterns
 
-Code in the plan · a page longer than its brief · a zoom, a case or a card written to fill a slot ·
+Code in the plan · a page longer than its kickoff · a zoom, a case or a card written to fill a slot ·
 ledger wording · an invented platform mechanism · two vocabularies for one thing ·
 marks on a trace when all code is new · a constraint without its reason · a mechanism dropped without
 reading its code · mechanisms drawn beside the flow instead of in it · a tag that is not a badge · a

@@ -155,7 +155,7 @@ if (dec) {
   if ((dec.open || []).length === 0 && !(P.status && /lock/i.test(P.status.text || ''))) warn('no open decision: the status should say locked');
 }
 
-// ---- size (not for an explainer): a brief that grows with every edit round stops being read. The pack measures the
+// ---- size (not for an explainer): a kickoff that grows with every edit round stops being read. The pack measures the
 // page, compares it with its last good pack (a `.size.json` file beside the plan) and warns on growth the
 // design does not explain. The guide numbers are in references/sections.md › Size; none of them is a gate.
 const counts = {};

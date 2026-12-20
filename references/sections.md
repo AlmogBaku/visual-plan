@@ -27,15 +27,15 @@ For each block: what it holds, and the mistake it exists to prevent.
 
 ## Size
 
-A brief is read in a few minutes, or it is not read. The pack prints the page's size on every run (map
+A kickoff is read in a few minutes, or it is not read. The pack prints the page's size on every run (map
 boxes and nodes, open and settled decisions, extras, words outside the open decisions) and, beside it, what
 changed since the last good pack. It warns in two cases:
 
 - **Over the guide.** 7 map boxes, 8 settled decisions and 2400 words are a ceiling for a change that
   spans several systems, never a target. The size follows the task: most pages are far under it, and a
-  page made from a brief is as long as that brief.
+  page made from a kickoff is as long as that kickoff.
 - **Growth the design does not explain.** The words grew by more than a sixth while the map and the open
-  decisions did not. This is the usual way a brief bloats: each round of discussion adds a little and
+  decisions did not. This is the usual way a kickoff bloats: each round of discussion adds a little and
   nothing comes out.
 
 The fix for either is never a longer page: merge two items, move the fact into the zoom that owns it, or
@@ -68,7 +68,7 @@ When: the solution has parts that connect. One overview diagram of the proposed 
 (see `nodes.md`). A box is a part the plan adds or changes; an unchanged neighbour the story needs is a
 dashed `exists` box, any other is a labelled arrow at the edge. A box zooms (its ports, its inside, one
 example) only when it holds a core rule the map cannot show; a part opens a third level for the same
-reason. When the brief has one real case from the product's users, a **story** under the map: a lead that
+reason. When the kickoff has one real case from the product's users, a **story** under the map: a lead that
 names it, then one sentence for each box it goes through, in order. The zoom examples use the same case.
 Prevents: a design described only in prose, and nuance that has no layer to live in.
 
@@ -77,7 +77,7 @@ When: a fork has a real alternative. (a) Open decisions: each needs its question
 more options, one line each, the recommendation first and badged, none preselected. Context (the problem,
 why now, what is known, who is affected) and an option's How · Gains · Costs · Effort / risk · Reversible
 are there when they help the reader; leave out any you would have to invent. (b) The settled table,
-folded: decision · follows from · considered. From a brief, it holds what the brief calls settled. Else
+folded: decision · follows from · considered. From a kickoff, it holds what the kickoff calls settled. Else
 only decisions that had a real alternative; a design fact with none is a zoom note. `considered` only when
 something was weighed: this is where a declined solution lives. The lock is offered when none is open; a
 plan with no decisions block has nothing open.
