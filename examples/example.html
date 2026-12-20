@@ -205,7 +205,9 @@ svg .nd:hover .zoom, svg .nd:focus-visible .zoom { opacity: 1; }
 .dec { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; margin-top: 12px; position: relative; }
 .dec h3 { margin: 0 0 8px; font-size: 16.5px; }
 .ctx { font-size: 14.5px; line-height: 1.7; margin: 0 0 6px; max-width: 86ch; }
-.opts { display: grid; gap: 8px; margin-top: 10px; }
+.tblwrap.cmp { margin-top: 12px; } .cmp td:first-child { color: var(--fg); }
+.ctx.rec { margin: 12px 0 0; }
+.opts { display: grid; gap: 8px; margin-top: 14px; }
 .opt { text-align: left; font: 600 14.5px var(--body); color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; cursor: pointer; }
 .opt:hover, .opt:focus-visible { border-color: var(--accent); outline: none; } .opt:focus-visible { box-shadow: 0 0 0 1px var(--accent); }
 .opt[aria-expanded="true"] { border-color: var(--accent); }
@@ -434,13 +436,14 @@ details.fold[open] > summary { margin-bottom: 12px; }
 .ba-about { padding: 14px 0; font-family: var(--display); } .ba-about .tag { display: table; margin-top: 6px; }
 .ba-side { position: relative; border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; background: var(--surface); }
 .ba-side.before { background: var(--sunk); color: var(--muted); }
-.ba-side.after { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
-.ba-side.after::before { content: '→'; position: absolute; left: -21px; top: 50%; transform: translateY(-50%); color: var(--accent); font-weight: 700; }
+.ba-side.after { border-color: var(--accent); background: var(--accent-soft); }
+.ba-side.after::before { content: ''; position: absolute; left: -22px; top: 50%; width: 14px; height: 14px; margin-top: -7px; background: var(--accent); -webkit-mask: var(--arrow) center / contain no-repeat; mask: var(--arrow) center / contain no-repeat; }
+.ba { --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2.5 8h10M8.5 4l4 4-4 4' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 .ba-row.same .ba-side { grid-column: 2 / -1; background: none; border-style: dashed; padding-top: 8px; padding-bottom: 8px; }
 .ba-row.same .ba-about { padding: 8px 0; color: var(--muted); }
 .ba-l { display: none; margin-bottom: 4px; } .ba-row.same .ba-l { display: inline; margin-right: 10px; }
 .ba2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px 28px; align-items: start; }
-.ba2 .ba-l { display: block; padding: 0 0 8px 4px; } .ba-col { min-width: 0; } .ba-col.after > .card, .ba-col.after > .grid2 > .card { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.ba2 .ba-l { display: block; padding: 0 0 8px 4px; } .ba-col { min-width: 0; } .ba-col.after > .card, .ba-col.after > .grid2 > .card { border-color: var(--accent); background: var(--accent-soft); }
 .ba2 > .ba-col > .grid2 { grid-template-columns: minmax(0, 1fr); }
 .vtext { font-size: 13px; }
 @media (max-width: 640px) {
@@ -606,14 +609,18 @@ window.PLAN = {"title":"Send Later in PostBox","status":{"badge":"open","text":"
            b.settled.map(function (r, k) { return '<tr' + ca(id + '/settled/' + k, strip(r.decision).slice(0, 60)) + '><td' + pa(bp + '.settled[' + k + '].decision') + '>' + nl(r.decision) + '</td><td' + pa(bp + '.settled[' + k + '].from') + '>' + nl(r.from) + '</td><td' + (nl(r.considered) ? pa(bp + '.settled[' + k + '].considered') : '') + '>' + (nl(r.considered) || '—') + '</td></tr>'; }).join('') + '</table></div></details>';
     }
     if (b.open && b.open.length) {
-      h += '<h3 class="openhead">Open decisions · ' + b.open.length + '</h3><p class="sub">Click an option to see its details. Press <b>Choose</b> to answer. The first option is the recommendation.</p>';
+      h += (b.title ? '' : '<h3 class="openhead">Open decisions · ' + b.open.length + '</h3>') + '<p class="sub">Click an option to see its details. Press <b>Choose</b> to answer. The first option is the recommendation.</p>';
       b.open.forEach(function (d, n) {
         var pick = store.picks[d.id], op = bp + '.open[' + n + ']', ctx = nl(d.context || '').replace(/<b>[^<]*<\/b>(?=(?:\s|<br>)*(?:<b>|$))/g, '').trim();
-        h += '<div class="dec" id="d-' + esc(d.id) + '" data-dec="' + esc(d.id) + '"' + ca('decision/' + d.id, 'Decision ' + (n + 1) + ' · ' + strip(d.title)) + '><h3>' + tag(pick != null ? 'answered' : 'open') + (n + 1) + ' · ' + sp(op + '.title', d.title) + '</h3>' + (ctx ? '<p class="ctx"' + pa(op + '.context') + '>' + ctx.replace(/(?:\s|<br>)*<b>(Why now|Known|Affected)/g, '<br><b>$1') + '</p>' : '') + '<div class="opts">';
+        h += '<div class="dec" id="d-' + esc(d.id) + '" data-dec="' + esc(d.id) + '"' + ca('decision/' + d.id, 'Decision ' + (n + 1) + ' · ' + strip(d.title)) + '><h3>' + tag(pick != null ? 'answered' : 'open') + (n + 1) + ' · ' + sp(op + '.title', d.title) + '</h3>' + (ctx ? '<p class="ctx"' + pa(op + '.context') + '>' + ctx.replace(/(?:\s|<br>)*<b>(Why now|Known|Affected)/g, '<br><b>$1') + '</p>' : '');
+        var cmp = d.options.filter(function (o) { return o.gains || o.costs; }).length > 1, undo = cmp && d.options.some(function (o) { return o.reversible; });
+        if (cmp) h += '<div class="tblwrap cmp"><table class="deftable"><tr><th style="width:26%">Option</th><th>You get</th><th>You give up</th>' + (undo ? '<th style="width:14%">Undo</th>' : '') + '</tr>' + d.options.map(function (o, i) { var oo = op + '.options[' + i + ']'; return '<tr><td><b>' + nl(o.label) + '</b></td><td' + pa(oo + '.gains') + '>' + nl(o.gains || '') + '</td><td' + pa(oo + '.costs') + '>' + nl(o.costs || '') + '</td>' + (undo ? '<td' + pa(oo + '.reversible') + '>' + nl(o.reversible || '') + '</td>' : '') + '</tr>'; }).join('') + '</table></div>';
+        if (d.recommend) h += '<p class="ctx rec"><b>Recommendation.</b> ' + sp(op + '.recommend', nl(d.recommend)) + '</p>';
+        h += '<div class="opts">';
         d.options.forEach(function (o, i) {
-          var chosen = pick === i, oo = op + '.options[' + i + ']';
-          h += '<button type="button" class="opt" data-i="' + i + '" aria-expanded="' + (i === 0 && pick == null) + '">' + (i === 0 ? tag('recommended') : '') + sp(oo + '.label', o.label) + (chosen ? '<span class="pick">✓ your answer</span>' : '') + '</button>' +
-               '<div class="optd' + ((i === 0 && pick == null) || chosen ? ' show' : '') + '"><dl>' + [['how', 'How'], ['gains', 'Gains'], ['costs', 'Costs'], ['effort', 'Effort / risk'], ['reversible', 'Reversible?']].map(function (f) { return /[^\s—-]/.test(o[f[0]] || '') ? '<dt>' + f[1] + '</dt><dd' + pa(oo + '.' + f[0]) + '>' + nl(o[f[0]]) + '</dd>' : ''; }).join('') + '</dl><button type="button" class="btn choose" data-i="' + i + '">' + (chosen ? 'Chosen · undo' : 'Choose this option') + '</button></div>';
+          var chosen = pick === i, oo = op + '.options[' + i + ']', first = i === 0 && pick == null && !(cmp && !o.how && !o.effort);
+          h += '<button type="button" class="opt" data-i="' + i + '" aria-expanded="' + first + '">' + (i === 0 ? tag('recommended') : '') + sp(oo + '.label', o.label) + (chosen ? '<span class="pick">✓ your answer</span>' : '') + '</button>' +
+               '<div class="optd' + (first || chosen ? ' show' : '') + '"><dl>' + [['how', 'How'], ['gains', 'Gains'], ['costs', 'Costs'], ['effort', 'Effort / risk'], ['reversible', 'Reversible?']].filter(function (f) { return !cmp || f[0] === 'how' || f[0] === 'effort'; }).map(function (f) { return /[^\s—-]/.test(o[f[0]] || '') ? '<dt>' + f[1] + '</dt><dd' + pa(oo + '.' + f[0]) + '>' + nl(o[f[0]]) + '</dd>' : ''; }).join('') + '</dl><button type="button" class="btn choose" data-i="' + i + '">' + (chosen ? 'Chosen · undo' : 'Choose this option') + '</button></div>';
         });
         h += '<button type="button" class="opt other" data-i="other" aria-expanded="' + (pick === 'other') + '">Other…' + (pick === 'other' ? '<span class="pick">✓ your answer</span>' : '') + '</button>' +
              '<div class="optd' + (pick === 'other' ? ' show' : '') + '"><label class="oth">Your own answer<textarea rows="3" aria-label="Your own answer to decision ' + (n + 1) + '">' + esc(pick === 'other' ? store.other[d.id] : '') + '</textarea></label><button type="button" class="btn use">' + (pick === 'other' ? 'Chosen · undo' : 'Use this answer') + '</button></div>';
