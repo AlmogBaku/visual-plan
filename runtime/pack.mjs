@@ -39,11 +39,10 @@ if (isYaml) {
   P = ctx.window.PLAN;
 }
 if (!P || !Array.isArray(P.blocks)) { console.error('error: window.PLAN with a blocks array is required'); process.exit(1); }
-// profile: `plan` (a design decision, the default), `explainer` (an existing system, for explainer and review
-// skills) or `kickoff` (the request and the parts the work needs, none of them fixed)
+// profile: `plan` (a design decision, the default) or `explainer` (an existing system, for explainer and review skills)
 const profile = P.profile || 'plan';
-if (!['plan', 'explainer', 'kickoff'].includes(profile)) { console.error('error: profile must be plan, explainer or kickoff, not ' + profile); process.exit(1); }
-const plan = profile === 'plan', kickoff = profile === 'kickoff', prose = plan || kickoff; // prose: the reader lints apply
+if (!['plan', 'explainer'].includes(profile)) { console.error('error: profile must be plan or explainer, not ' + profile); process.exit(1); }
+const plan = profile === 'plan';
 
 // ---- helpers
 const strip = (h) => String(h == null ? '' : h).replace(/<pre[\s\S]*?<\/pre>/g, ' ').replace(/<code>[\s\S]*?<\/code>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&[a-z]+;/g, ' ').replace(/\s+/g, ' ').trim();
@@ -55,7 +54,8 @@ const walk = (v, path, fn) => {
 
 // ---- structure
 const TODAY_PATH = 'blocks\\[' + P.blocks.map((b) => b.kind).indexOf('today') + '\\]\\.items';
-const CORE = plan ? ['map', 'decisions', 'scope'] : kickoff ? [] : ['map', 'terms'];
+// a plan is built from the blocks its story needs, in any order; an explainer keeps its map and terms
+const CORE = plan ? [] : ['map', 'terms'];
 const kinds = P.blocks.map((b) => b.kind);
 let last = -1;
 for (const k of CORE) {
@@ -73,6 +73,10 @@ for (const b of P.blocks.filter((x) => x.kind === 'design')) for (const o of des
   else if (!existsSync(resolve(dirname(src), o.file))) err('design: file not found: ' + o.file);
   if (o !== b && !o.label) err('design: each option needs a label');
 }
+// custom and the two sides of a beforeafter take any view a map node has, plus ports, prose cards and text
+const VIEWS = ['diagram', 'ports', 'parts', 'calls', 'machine', 'table', 'section', 'text'], isView = (v) => VIEWS.includes((v || {}).type);
+for (const b of P.blocks.filter((x) => x.kind === 'beforeafter')) if (b.rows ? !b.rows.length || b.rows.some((r) => !r.about || r.before == null) : !isView(b.before) || !isView(b.after)) err('beforeafter: needs rows (each with about and before), or a before and an after view of type ' + VIEWS.join(', '));
+for (const b of P.blocks.filter((x) => x.kind === 'custom')) if (!isView(b.view)) err('custom "' + strip(b.title) + '": needs a view of type ' + VIEWS.join(', '));
 // YAML reads an unquoted list item that holds ": " as a mapping, and the page would print it as [object Object]
 const mapped = (v, path) => {
   if (Array.isArray(v)) v.forEach((x, i) => {
@@ -84,9 +88,8 @@ const mapped = (v, path) => {
   else if (v && typeof v === 'object') Object.keys(v).forEach((k) => mapped(v[k], path + '.' + k));
 };
 mapped(P, 'plan');
-if (kickoff ? !P.request : !P.opening) err(kickoff ? 'request is missing: the request, word for word' : 'opening is missing');
-if (plan && !P.done) err('done is missing: one sentence that is true when the change is done');
-if (prose) for (const b of P.blocks) if (!b.title && b.kind !== 'design') warn(b.kind + ': no title; say the point of the section in one sentence');
+if (!P.opening) err('opening is missing: what we do and why, in one or two sentences');
+if (plan) for (const b of P.blocks) if (!b.title && b.kind !== 'design') warn(b.kind + ': no title; say the point of the section in one sentence');
 
 const mapBlock = P.blocks.find((b) => b.kind === 'map');
 if (mapBlock) {
@@ -144,11 +147,10 @@ const dec = P.blocks.find((b) => b.kind === 'decisions');
 if (dec) {
   for (const d of dec.open || []) {
     if (!d.id) err('decision without id: ' + strip(d.title));
-    if (!kickoff && (!d.context || !/Problem/.test(d.context))) err('decision "' + d.id + '": context must open with the problem');
-    if (!kickoff) for (const w of ['Why now', 'Known', 'Affected']) if (!new RegExp(w).test(d.context || '')) warn('decision "' + d.id + '": context has no "' + w + '"');
+    if (!d.context || !/Problem/.test(d.context)) err('decision "' + d.id + '": context must open with the problem');
+    for (const w of ['Why now', 'Known', 'Affected']) if (!new RegExp(w).test(d.context || '')) warn('decision "' + d.id + '": context has no "' + w + '"');
     if (!d.options || d.options.length < 2) err('decision "' + d.id + '": needs 2 or more options');
-    // a kickoff option says what it holds and costs in its label; the panel fields are a plan's
-    for (const o of d.options || []) for (const f of kickoff ? ['label'] : ['label', 'how', 'gains', 'costs', 'effort', 'reversible']) if (!o[f]) err('decision "' + d.id + '": option "' + strip(o.label) + '" lacks ' + f);
+    for (const o of d.options || []) for (const f of ['label', 'how', 'gains', 'costs', 'effort', 'reversible']) if (!o[f]) err('decision "' + d.id + '": option "' + strip(o.label) + '" lacks ' + f);
   }
   if (reviewer && (dec.open || []).length) err("reviewer's brief: " + dec.open.length + ' decision(s) are open; it is made from a locked plan');
   if ((dec.open || []).length === 0 && !(P.status && /lock/i.test(P.status.text || ''))) warn('no open decision: the status should say locked');
@@ -159,7 +161,7 @@ if (dec) {
 // design does not explain. The guide numbers are in references/sections.md › Size; none of them is a gate.
 const counts = {};
 const sizeFile = src.replace(/\.[^.\/]+$/, '') + '.size.json';
-if (prose) {
+if (plan) {
   const blk = (k) => P.blocks.find((b) => b.kind === k) || {};
   const root = mapBlock ? (mapBlock.nodes || {})[mapBlock.root] || {} : {};
   counts['map boxes'] = ((root.view || {}).boxes || []).length;
@@ -191,7 +193,7 @@ if (prose) {
     [/\b(?:X|[A-Z][a-z]+)-[A-Z][a-z]+-[A-Z][a-z]+(?:-[A-Z][a-z]+)*\b/, 'an HTTP header name'],
     [/\b\d{1,3}(?:\.\d{1,3}){3}(?:\/\d{1,2})?\b|\b[0-9a-f]{1,4}(?::[0-9a-f]{0,4}){2,}\/\d{1,3}\b/i, 'an IP address or range'],
   ];
-  const DETAIL_OK = new RegExp('^(' + TODAY_PATH + '|blocks\\[\\d+\\]\\.open\\[\\d+\\]\\.context)|svg$|\\.calls$|view\\.text$|\\.example$|retired|\\.file$');
+  const DETAIL_OK = new RegExp('^(' + TODAY_PATH + '|blocks\\[\\d+\\]\\.open\\[\\d+\\]\\.context)|svg$|\\.calls$|(view|before|after)\\.text$|\\.example$|retired|\\.file$');
   walk(P.blocks, 'blocks', (s, path) => {
     if (DETAIL_OK.test(path)) return;
     const text = String(s).replace(/<svg[\s\S]*?<\/svg>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&[a-z]+;/g, ' ');
@@ -204,8 +206,8 @@ const TODAY = TODAY_PATH; // the today block: evidence about the current code
 const ALLOWED_CODE = new RegExp('^(' + TODAY + '|blocks\\[\\d+\\]\\.(cards\\[\\d+\\]\\.html|open\\[\\d+\\]\\.context))'); // data cards, decision context
 const ALLOWED_REF = new RegExp('^(' + TODAY + '|blocks\\[\\d+\\]\\.(open\\[\\d+\\]\\.context|settled))');
 walk(P.blocks, 'blocks', (s, path) => {
-  if (/<pre|```|\bdef |\bclass \w+\(|=>\s*\{|function\s*\(/.test(s) && !ALLOWED_CODE.test(path) && !/\.svg$/.test(path) && !/\.calls$|view\.text$|\.example$/.test(path)) err('code in the plan at ' + path);
-  if (prose && /\b[\w\/-]+\.(py|ts|js|go|java|rs|rb|sql|md|yaml|yml|toml)(:\d+)?\b/.test(strip(s)) && !ALLOWED_REF.test(path) && !/\.svg$|\.calls$|view\.text$|\.example$|retired/.test(path)) warn('file reference outside current state or a decision at ' + path);
+  if (/<pre|```|\bdef |\bclass \w+\(|=>\s*\{|function\s*\(/.test(s) && !ALLOWED_CODE.test(path) && !/\.svg$/.test(path) && !/\.calls$|(view|before|after)\.text$|\.example$/.test(path)) err('code in the plan at ' + path);
+  if (plan && /\b[\w\/-]+\.(py|ts|js|go|java|rs|rb|sql|md|yaml|yml|toml)(:\d+)?\b/.test(strip(s)) && !ALLOWED_REF.test(path) && !/\.svg$|\.calls$|(view|before|after)\.text$|\.example$|retired/.test(path)) warn('file reference outside current state or a decision at ' + path);
 });
 
 // ---- retired terms
@@ -221,19 +223,19 @@ walk(P.blocks, 'blocks', (s, path) => { const mm = s.match(/<b>(Keep|Flag|Recomm
 const BAD = { utilize: 'use', leverage: 'use', perform: 'do', ensure: 'make sure', verify: 'make sure', demonstrate: 'show', indicate: 'show', commence: 'start', terminate: 'stop', obtain: 'get', provide: 'give', 'prior to': 'before', 'in order to': 'to', however: 'but', additionally: 'also', 'etc.': 'list the items', whatever: 'say the thing', should: 'must or can', may: 'can', might: 'can' };
 const seen = new Set();
 walk(P.blocks, 'blocks', (s, path) => {
-  if (/\.svg$|\.calls$|view\.text$|\.example$|exampleLabel|retired|\.label$/.test(path)) return;
+  if (/\.svg$|\.calls$|(view|before|after)\.text$|\.example$|exampleLabel|retired|\.label$/.test(path)) return;
   const text = strip(s); if (!text) return;
-  if (prose && /\b\w+n't\b|\b(it|that|there|what|who)'s\b|\b(I|you|we|they)'(re|ve|ll|d)\b/i.test(text)) warn('contraction at ' + path);
-  if (prose) for (const w of Object.keys(BAD)) { const re = new RegExp('\\b' + w.replace('.', '\\.') + '\\b', 'i'); if (re.test(text)) { const k = w + '@' + path; if (!seen.has(k)) { seen.add(k); warn('STE: "' + w + '" → ' + BAD[w] + ' at ' + path); } } }
+  if (plan && /\b\w+n't\b|\b(it|that|there|what|who)'s\b|\b(I|you|we|they)'(re|ve|ll|d)\b/i.test(text)) warn('contraction at ' + path);
+  if (plan) for (const w of Object.keys(BAD)) { const re = new RegExp('\\b' + w.replace('.', '\\.') + '\\b', 'i'); if (re.test(text)) { const k = w + '@' + path; if (!seen.has(k)) { seen.add(k); warn('STE: "' + w + '" → ' + BAD[w] + ' at ' + path); } } }
   for (const sent of text.split(/(?<=[.!?;:])\s+/)) { const n = sent.split(/\s+/).length; if (n > 30) warn('long sentence (' + n + ' words) at ' + path + ': "' + sent.slice(0, 60) + '…"'); }
-  if (prose && /\b(is|are|was|were|be|been|being)\s+\w+ed\s+by\b/i.test(text)) warn('passive voice at ' + path);
+  if (plan && /\b(is|are|was|were|be|been|being)\s+\w+ed\s+by\b/i.test(text)) warn('passive voice at ' + path);
 });
 
 // ---- the reviewer's brief: the problem, the map, the decisions taken, what is out, and where to look first.
 // It leaves out how the code works today, the extras and the mockups, and it is read only.
 let R = P;
 if (reviewer) {
-  if (!plan) { console.error('error: --reviewer needs a plan, not ' + (kickoff ? 'a kickoff' : 'an explainer')); process.exit(1); }
+  if (!plan) { console.error('error: --reviewer needs a plan, not an explainer'); process.exit(1); }
   if (!Array.isArray(P.review) || !P.review.length) warn("reviewer's brief: no `review` list; name the places in the change to read first");
   const look = (P.review || []).length ? [{ kind: 'section', id: 'review', title: 'Where to look first', wide: true, cards: [{ html: '<ul>' + P.review.map((x) => '<li>' + x + '</li>').join('') + '</ul>' }] }] : [];
   R = { ...P, readonly: true, status: { badge: 'settled', text: 'Brief for the reviewer' }, blocks: [...P.blocks.filter((b) => ['map', 'decisions', 'scope'].includes(b.kind)).map((b) => (b.kind === 'decisions' ? { ...b, title: 'The decisions taken', sub: '' } : b)), ...look] };

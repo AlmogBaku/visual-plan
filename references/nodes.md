@@ -9,11 +9,12 @@ HTML around it. (`plan.json`, or `plan.js` with `window.PLAN = {...}`, are accep
 ```yaml
 # plan.yaml
 title: Send Later in PostBox                     # 3 to 7 words
+request: Can I pick when a message goes out?     # optional: the person's request, quoted above the opening
 shortTitle: Send Later                           # the browser tab
 status: { badge: open, text: 2 decisions open }  # or { badge: keep, text: locked · 2026-10-14 }
 opening: >-
   A person who writes at night wants the message to arrive in the morning. … This page is the design for …
-done: a message with a send time goes out within one minute of that time.   # true or false when done
+done: a message with a send time goes out within one minute of that time.   # optional; true or false when done
 retired: [deferred message]                      # terms the pack must not find in the body
 blocks:                                          # in page order; see below
   - kind: today
@@ -51,17 +52,17 @@ review:
 
 A top-level `profile: explainer` switches the lint for a page about an existing system: only `map` and
 `terms` are required, every other section is a `section` block, nothing folds, and the page can use
-`examplesNote` with `examples` and a map `walkthrough`. A `profile: kickoff` page shows its top-level
-`request` as a quotation above every block. The default is `profile: plan`.
+`examplesNote` with `examples` and a map `walkthrough`. The default is `profile: plan`.
 
 The shapes below are written as JSON-like YAML for brevity; both styles are valid YAML.
 
 ## Blocks
 
 Every block has `kind`, a `title` that says its point, and can have `sub` (one HTML sentence under the
-title). In a plan, `map`, `decisions` and `scope` must be present in this order, and `today` comes first
-when the plan replaces something. The extras (`terms`, `traces`, `constraints`, `data`, `risks`, `reused`)
-render folded to their title and `summary`; `fold: true` or `false` on a block overrides that.
+title). In a plan no block is required, and blocks come in the order the story needs. Every block can set
+`fold: true` (starts folded to its title and `summary`, or a count) or `fold: false`. Unset, `terms`,
+`traces`, `constraints`, `data`, `risks` and `reused` start folded and the rest open. A link to a place
+inside a folded block (the status, "go to the next" decision, the contents) opens it.
 
 ```js
 { kind: "today", title: "Today, Send means now", sub: "one lead-in sentence",
@@ -91,11 +92,19 @@ render folded to their title and `summary`; `fold: true` or `false` on a block o
 { kind: "risks", risks: ["…"], changes: ["…"] }
 { kind: "scope", outside: ["…"], inside: ["work the map does not show, optional"] }
 { kind: "reused", items: ["…"] }
-{ kind: "proposed", items: ["<b>Proof:</b> …", "…"] }   // kickoff: lines the reader can strike; a struck line comes back under ## Struck
+{ kind: "beforeafter", rows: [ { about: "The Send button", before: "sends at once", after: "sends now or later", badge: "new" },
+                               { about: "The Sent folder", before: "unchanged" } ] }   // a row with no after is the same, shown quiet
+{ kind: "beforeafter", before: { type: "text", text: "message:\n  sent_at: time" }, after: { type: "text", text: "…" } }   // or two views side by side
+{ kind: "custom", title: "…", view: { type: "table", columns: [..], rows: [[..]] }, notes: { part: "…" } }   // one view, anywhere
 { kind: "design", file: "alm-48.design.html", sub: "…" }   // the mockup beside the plan; the pack inlines it
 { kind: "design", sub: "…", options: [ { label: "A · Menu", file: "a.design.html" }, { label: "B · Inline", file: "b.design.html" } ] }   // one tab for each option of an open visual decision
 { kind: "section", title: "…", wide: true, cards: [ { title: "…", html: "…" } ] }   // a generic extra; wide: one card per line
 ```
+
+A `custom` block, and each side of a `beforeafter`, takes one view: any type a node uses (see Views),
+plus `ports` (`in` and `out`, as in a node), `section` (`cards`, prose) and `text` (a monospace block, shown as typed, for a
+data model or a config shown as text; the no-code lint allows it there). A part in its view shows its note
+from the block's `notes`. On a narrow screen the two sides stack.
 
 Every `html`, `text`, `one` and note field is HTML, also the `text` of an example. A `section` with
 `wide: true` puts one card on each line, for wide tables. A `design` block names the mockup file

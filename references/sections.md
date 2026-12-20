@@ -1,8 +1,8 @@
 # Sections
 
-The page tells one story, top to bottom: what breaks, how it works today, how it works after, what the
-person must decide, what is out. The story is always open. Evidence and reference are folded to one line
-each, and a section that does not pass its test is not written at all.
+The page tells one story, top to bottom, in the blocks it needs: what we do and why, the solution, what the
+person must decide. What the reader needs to decide is open. Evidence and reference are folded to one line
+each, and a block that does not pass its test is not written at all.
 
 **The titles tell the design.** Every block has a `title` that says its point as a short sentence ("Today,
 Send means now", "After: the message waits in a store until its time", "Two decisions are yours"), and can
@@ -48,67 +48,55 @@ agree on what matters. Each box, zoom, step, card and row must pass one test: it
 a peer at the kickoff is lost without it. What fails the test is not wrong, it is early: non-functional
 aspects, minor features, edge cases and complete inventories go to the implementation plan after the lock.
 
-## The story: always written, in this order
+## Blocks: picked by the story, none required
 
-### opening and done
-What: the name of the change and the place, 3 to 7 words, as the title. Then 2 to 4 sentences: what
-breaks and for whom, then what this page is. When the code is new, say "from scratch" and what it is not a
-refactor of. Put a line break between what breaks and what this page is. Then `done`: one sentence that is true or false when the change is done, about an outcome a
-person can observe, not a part of the map.
-Prevents: a design with no stated reason, a rebuild taken for a port, and a goal that cannot be checked.
+A plan is built from blocks, in the order its story needs. The usual story: what we do and why (the
+opening); the solution; sometimes what was declined; the open decisions. Each block below has a test, and a
+block is written only when its test is true and it passes the kickoff test. "It can be filled" is not a
+test. Every block can set `fold: true` or `false`: open what the reader needs in order to decide, fold
+evidence and reference. A folded block shows its title and its `summary` (or a count). The hand-over names
+the blocks left out.
 
-### today
-What: the title and one lead-in sentence say how it works today. Under them, folded: only the parts this
-plan replaces, 5 lines at most, each with a file reference. Left out when the plan replaces nothing.
-Prevents: a map that cannot be read as "what changes", and a tour of the current system.
+### opening, and done
+Always: `opening` is the subtitle, what we do and why, in 1 or 2 short sentences; the title names the
+change and the place in 3 to 7 words. When the code is new, say "from scratch". `done`, when the outcome
+can be checked: one sentence that is true or false when the change is done, about what a person observes.
+Prevents: a design with no stated reason, a rebuild taken for a port, a goal that cannot be checked.
 
 ### map
-What: one overview diagram of the proposed design, as a node tree (see `nodes.md`): the top node is the
-map. A box has its one line. It zooms into a node (its ports, its inside, one example) only when it holds
-a core rule that the map cannot show, and a part of the inside opens a third-level node only for the same
-reason. A box is a part the plan adds or changes. An unchanged neighbour
-that the story needs is a dashed `exists` box; any other is a labelled arrow at the edge.
-Under the map, when a case makes the design clear and the brief has one, the **story**: a lead that names
-one real case from the product's own users (PRODUCT.md or its equivalent), then one step for each box that
-the case goes through, in the order things happen, one sentence each. The zoom examples use the same case.
-A map that reads without a case has no story.
-The map is the spine of the page: it shows the target state, and every other block bears on it.
-Prevents: a diagram with no thread to follow, a design described only in prose, nuance that has no layer
-to live in, and a page organized around its decisions instead of the design.
+When: the solution has parts that connect. One overview diagram of the proposed design, as a node tree
+(see `nodes.md`). A box is a part the plan adds or changes; an unchanged neighbour the story needs is a
+dashed `exists` box, any other is a labelled arrow at the edge. A box zooms (its ports, its inside, one
+example) only when it holds a core rule the map cannot show; a part opens a third level for the same
+reason. When the brief has one real case from the product's users, a **story** under the map: a lead that
+names it, then one sentence for each box it goes through, in order. The zoom examples use the same case.
+Prevents: a design described only in prose, and nuance that has no layer to live in.
 
 ### decisions
-What: (a) the open decisions, each one with context (the problem, why now, what is known with file
-references, who is affected), then its options one line each, recommended first and badged, none
-preselected, each option opening a panel with How · Gains · Costs · Effort / risk · Reversible. Open
-questions and open decisions are one list. (b) the settled table, folded: decision · follows from ·
-considered (the library, SDK or pattern adopted or rejected). From a brief, it holds the decisions the
-brief calls settled, as the brief gives them. With no brief, it holds only the decisions that had a real
-alternative, and a design fact with no alternative is a zoom note. `considered` is left out when nothing
-was weighed: an alternative written to fill the cell is an invented fact. A closed decision moves into the settled table with its
-reason. The lock is offered only when the open list is empty.
-Prevents: a decision taken on the person's behalf, a fork hidden in prose, a question outside the list.
+When: a fork has a real alternative. (a) Open decisions, each with context (the problem, why now, what is
+known with file references, who is affected), then options one line each, recommended first and badged,
+none preselected, each opening How · Gains · Costs · Effort / risk · Reversible. (b) The settled table,
+folded: decision · follows from · considered. From a brief, it holds what the brief calls settled. Else
+only decisions that had a real alternative; a design fact with none is a zoom note. `considered` only when
+something was weighed: this is where a declined solution lives. The lock is offered when none is open; a
+plan with no decisions block has nothing open.
+Prevents: a decision taken on the person's behalf, a fork hidden in prose.
 
-### scope
-What: the list "not in this plan", complete, no "etc.". A thing that is deferred names what will do it
-later. The map shows what is in; an "in this plan" list is added only for work the map does not show
-(copy, docs, fixtures), in one line each.
-Prevents: a boundary that the reader must guess.
-
-## Extras: written only when the test is true, then folded
-
-Each extra is off until its test is true for this plan and it passes the kickoff test. "It can be
-filled" is not a test. An extra has a
-`summary` of a few words for its folded line. The hand-over names the extras that were left out.
+### Other blocks
 
 | Block | Written only when | Holds | Prevents |
 |---|---|---|---|
-| terms | the plan adds or renames a word the reader meets in the code | one card per word, in the vocabulary of the source of truth, with a real example; one "older words" card when a name changed during the work | two vocabularies for one thing |
-| traces | a failure, a refusal or a round trip behaves in a way the zooms do not show | one real run as a call tree (`calls` view), then one badged card per case that differs; no marks when all the code is new | rules that are stated but never seen in action |
-| constraints | the plan sets a number, or its new code must obey one | a row per limit: the value, who applies it, a keep or flag badge with the reason; a limit that silently drops data is flagged as a bug | an inherited number nobody can justify |
-| data | a stored record or a return value changes | only that record, and one migration as SQL in the project's own language; no column-by-column lists | a schema dump that nobody reads |
-| risks | production differs from what was tested, or a reader of the data, the logs or the tests sees a change | two lists: risks, behaviour changes | a surprise that was knowable |
-| reused | the new code calls or borrows something a reader would expect it to write again | the parts called, and the reference material borrowed without importing | a false claim of reuse, or of novelty |
-| design | the plan carries a mockup of a screen it adds or reshapes | a working mockup as its own file beside the plan, never screenshots, showing only what the source of truth sends; one file for each option while a visual decision is open, only the chosen one after the lock; the pack inlines it, open | a design judged from words, and two copies of the design that disagree |
+| today | the plan replaces something | a lead-in sentence, then folded: only the parts it replaces, 5 lines at most, each with a file reference | a map that cannot be read as "what changes" |
+| beforeafter | the change is clearest as two states side by side | rows (what it is about, before, after, a badge; a row with no `after` is unchanged and quiet), or a `before` and an `after` view | a change the reader must find by comparing two lists |
+| scope | a boundary could be guessed wrong | "not in this plan", complete, no "etc."; a deferred thing names what does it later; "in this plan" only for work the map does not show | a boundary the reader must guess |
+| terms | the plan adds or renames a word the reader meets in the code | one card per word, in the vocabulary of the source of truth, with a real example; one "older words" card when a name changed | two vocabularies for one thing |
+| traces | a failure, a refusal or a round trip behaves in a way the zooms do not show | one real run as a call tree, then one badged card per case that differs; no marks when all the code is new | rules never seen in action |
+| constraints | the plan sets a number, or its new code must obey one | a row per limit: value, who applies it, keep or flag with the reason; a limit that drops data is a bug | an inherited number nobody can justify |
+| data | a stored record or a return value changes | only that record, and one migration in the project's own language | a schema dump nobody reads |
+| risks | production differs from what was tested, or a reader of the data, logs or tests sees a change | two lists: risks, behaviour changes | a surprise that was knowable |
+| reused | the new code calls or borrows something a reader would expect it to write again | the parts called, and the material borrowed | a false claim of reuse, or of novelty |
+| design | the plan carries a mockup of a screen it adds or reshapes | a working mockup file beside the plan, never screenshots; one per option while a visual decision is open | a design judged from words |
+| custom | the story needs a view no other block gives: a second diagram, a table, a state machine, prose | one view of the types a map node uses | a fact forced into a block that does not fit it |
 
 ## What no block holds
 
