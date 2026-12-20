@@ -147,10 +147,9 @@ const dec = P.blocks.find((b) => b.kind === 'decisions');
 if (dec) {
   for (const d of dec.open || []) {
     if (!d.id) err('decision without id: ' + strip(d.title));
-    if (!d.context || !/Problem/.test(d.context)) err('decision "' + d.id + '": context must open with the problem');
-    for (const w of ['Why now', 'Known', 'Affected']) if (!new RegExp(w).test(d.context || '')) warn('decision "' + d.id + '": context has no "' + w + '"');
+    if (!d.title) err('decision "' + d.id + '": needs a title, the question it answers');
     if (!d.options || d.options.length < 2) err('decision "' + d.id + '": needs 2 or more options');
-    for (const o of d.options || []) for (const f of ['label', 'how', 'gains', 'costs', 'effort', 'reversible']) if (!o[f]) err('decision "' + d.id + '": option "' + strip(o.label) + '" lacks ' + f);
+    for (const o of d.options || []) if (!o.label) err('decision "' + d.id + '": an option lacks label');
   }
   if (reviewer && (dec.open || []).length) err("reviewer's brief: " + dec.open.length + ' decision(s) are open; it is made from a locked plan');
   if ((dec.open || []).length === 0 && !(P.status && /lock/i.test(P.status.text || ''))) warn('no open decision: the status should say locked');

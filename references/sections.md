@@ -73,9 +73,10 @@ names it, then one sentence for each box it goes through, in order. The zoom exa
 Prevents: a design described only in prose, and nuance that has no layer to live in.
 
 ### decisions
-When: a fork has a real alternative. (a) Open decisions, each with context (the problem, why now, what is
-known with file references, who is affected), then options one line each, recommended first and badged,
-none preselected, each opening How · Gains · Costs · Effort / risk · Reversible. (b) The settled table,
+When: a fork has a real alternative. (a) Open decisions: each needs its question as the title and two or
+more options, one line each, the recommendation first and badged, none preselected. Context (the problem,
+why now, what is known, who is affected) and an option's How · Gains · Costs · Effort / risk · Reversible
+are there when they help the reader; leave out any you would have to invent. (b) The settled table,
 folded: decision · follows from · considered. From a brief, it holds what the brief calls settled. Else
 only decisions that had a real alternative; a design fact with none is a zoom note. `considered` only when
 something was weighed: this is where a declined solution lives. The lock is offered when none is open; a

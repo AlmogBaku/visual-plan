@@ -87,7 +87,8 @@ inside a folded block (the status, "go to the next" decision, the contents) open
   settled: [ { decision: "…", from: "…", considered: "…" } ],   # considered: only when one was weighed
   open: [ { id: "limit", title: "How many per user", context: "<b>Problem.</b> … <b>Why now:</b> … <b>Known:</b> … <b>Affected:</b> …",
             options: [ { label: "A · 50", how: "…", gains: "…", costs: "…", effort: "…", reversible: "…" }, { label: "B · 500", … } ] } ] }
-  // the first option is the recommendation; the runtime badges it
+  // title and two or more labelled options are required; the first is the recommendation, badged by the runtime;
+  // context and every other option field are optional
 
 { kind: "risks", risks: ["…"], changes: ["…"] }
 { kind: "scope", outside: ["…"], inside: ["work the map does not show, optional"] }
