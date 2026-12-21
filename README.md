@@ -79,7 +79,7 @@ nothing is open, you lock it, and only then does the implementation plan get wri
 > On the bundled example, the page builder reads and writes about 15k tokens (references plus the content file) and returns about 0.2k. Runtimes without subagents build the page inline.
 
 > [!TIP]
-> Planning skills can call it too. Any skill that wants an interactive brief can ask visual-plan for the page and name where the locked HTML is saved.
+> Planning skills can call it too. Any skill that wants an interactive kickoff can ask visual-plan for the page and name where the locked HTML is saved.
 
 ### The pack
 
@@ -118,7 +118,7 @@ The full contract lives in the skill:
 
 ```text
 SKILL.md                  what the page is and is not, the steps, the two states
-references/sections.md    each block: what it holds, and the mistake it exists to prevent
+references/building-blocks.md    each block: what it holds, and the mistake it exists to prevent
 references/nodes.md       the node tree and its views: diagram, ports, calls, machine, table, options, section
 references/words.md       the STE writing rules and the badge vocabulary
 runtime/                  visualplan.css, visualplan.js, and pack.mjs (lint + compose)

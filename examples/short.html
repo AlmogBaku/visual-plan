@@ -205,7 +205,9 @@ svg .nd:hover .zoom, svg .nd:focus-visible .zoom { opacity: 1; }
 .dec { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; margin-top: 12px; position: relative; }
 .dec h3 { margin: 0 0 8px; font-size: 16.5px; }
 .ctx { font-size: 14.5px; line-height: 1.7; margin: 0 0 6px; max-width: 86ch; }
-.opts { display: grid; gap: 8px; margin-top: 10px; }
+.tblwrap.cmp { margin-top: 12px; } .cmp td:first-child { color: var(--fg); }
+.ctx.rec { margin: 12px 0 0; }
+.opts { display: grid; gap: 8px; margin-top: 14px; }
 .opt { text-align: left; font: 600 14.5px var(--body); color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; cursor: pointer; }
 .opt:hover, .opt:focus-visible { border-color: var(--accent); outline: none; } .opt:focus-visible { box-shadow: 0 0 0 1px var(--accent); }
 .opt[aria-expanded="true"] { border-color: var(--accent); }
@@ -424,6 +426,32 @@ details.fold[open] > summary { margin-bottom: 12px; }
 }
 /* a read-only page (the reviewer's brief) has no bar and no comment tools */
 .readonly .bar,.readonly .qbar,.readonly .qpop,.readonly .chgrail,.readonly .review{display:none !important}
+/* the request, word for word, above the opening */
+.request { margin: 0 0 18px; padding: 8px 16px; border-left: 3px solid var(--line); font-size: 17px; max-width: 72ch; }
+/* before and after: two sides, row by row; a row that stays the same is one quiet line; on a phone the sides stack */
+.ba { display: grid; gap: 10px; }
+.ba-head, .ba-row { display: grid; grid-template-columns: minmax(0, .6fr) minmax(0, 1fr) minmax(0, 1fr); gap: 10px 28px; align-items: stretch; }
+.ba-head span, .ba-l { font: 600 11.5px var(--mono); letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
+.ba-head span { padding: 0 16px; }
+.ba-about { padding: 14px 0; font-family: var(--display); } .ba-about .tag { display: table; margin-top: 6px; }
+.ba-side { position: relative; border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; background: var(--surface); }
+.ba-side.before { background: var(--sunk); color: var(--muted); }
+.ba-side.after { border-color: var(--accent); background: var(--accent-soft); }
+.ba-side.after::before { content: ''; position: absolute; left: -22px; top: 50%; width: 14px; height: 14px; margin-top: -7px; background: var(--accent); -webkit-mask: var(--arrow) center / contain no-repeat; mask: var(--arrow) center / contain no-repeat; }
+.ba { --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2.5 8h10M8.5 4l4 4-4 4' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+.ba-row.same .ba-side { grid-column: 2 / -1; background: none; border-style: dashed; padding-top: 8px; padding-bottom: 8px; }
+.ba-row.same .ba-about { padding: 8px 0; color: var(--muted); }
+.ba-l { display: none; margin-bottom: 4px; } .ba-row.same .ba-l { display: inline; margin-right: 10px; }
+.ba2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px 28px; align-items: start; }
+.ba2 .ba-l { display: block; padding: 0 0 8px 4px; } .ba-col { min-width: 0; } .ba-col.after > .card, .ba-col.after > .grid2 > .card { border-color: var(--accent); background: var(--accent-soft); }
+.ba2 > .ba-col > .grid2 { grid-template-columns: minmax(0, 1fr); }
+.vtext { font-size: 13px; }
+@media (max-width: 640px) {
+  .ba2 { grid-template-columns: minmax(0, 1fr); }
+  .ba-head { display: none; } .ba { gap: 18px; }
+  .ba-row { grid-template-columns: minmax(0, 1fr); gap: 6px; } .ba-row.same .ba-side { grid-column: auto; }
+  .ba-about { padding: 0; } .ba-l { display: block; } .ba-side.after::before { content: none; }
+}
 
 </style>
 </head><body>
@@ -449,10 +477,12 @@ window.PLAN = {"title":"Link previews in their own worker","status":{"badge":"op
   function save() { try { localStorage.setItem('visual-plan:' + P.title, JSON.stringify(store)); } catch (e) {} }
 
   /* ---------- blocks ---------- */
-  var KIND_TITLES = { today: 'Today', design: 'Design reference', map: 'Map', terms: 'Terms', traces: 'Traces', constraints: 'Constraints', data: 'Data models', decisions: 'Decisions', risks: 'Risks, and what changes for a reader', scope: 'Not in this plan', reused: 'Reused', section: '' };
+  var KIND_TITLES = { today: 'Today', design: 'Design reference', map: 'Map', terms: 'Terms', traces: 'Traces', constraints: 'Constraints', data: 'Data models', decisions: 'Decisions', risks: 'Risks, and what changes for a reader', scope: 'Not in this plan', reused: 'Reused', beforeafter: 'Before and after', section: '' };
   var TOC_TITLES = { today: 'Today', design: 'Design', map: 'Map', terms: 'Terms', traces: 'Traces', constraints: 'Constraints', data: 'Data models', decisions: 'Decisions', risks: 'Risks', scope: 'Not in this plan', reused: 'Reused' };
 
   var FOLDED = { terms: 1, traces: 1, constraints: 1, data: 1, risks: 1, reused: 1 };
+  // the anchor of a block; a kind that a plan can hold more than once takes its index
+  function bid(b, i) { return b.id || b.kind + (/^(section|custom|beforeafter)$/.test(b.kind) ? i : ''); }
   // A part of the page carries its key (data-c) and the label the response names it by (data-label).
   function ca(key, label) { return ' data-c="' + esc(key) + '" data-label="' + esc(label || key) + '"'; }
   function card(key, inner, label) { return '<div class="card"' + ca(key, label || strip(inner).slice(0, 60)) + '>' + inner + '</div>'; }
@@ -470,12 +500,14 @@ window.PLAN = {"title":"Link previews in their own worker","status":{"badge":"op
   }
 
   function renderBlock(b, i) {
-    var id = b.id || b.kind + (b.kind === 'section' ? i : '');
+    var id = bid(b, i), v = b.view || {};  // a custom block's view
     var title = b.title || KIND_TITLES[b.kind] || '';
     var fold = b.fold != null ? b.fold : !!FOLDED[b.kind] && P.profile !== 'explainer';
-    var count = (b.rows || b.cards || b.items || b.risks || []).length;
+    var count = (b.rows || b.cards || b.items || b.risks || b.outside || v.rows || v.cards || v.parts || v.states || []).length;
+    // a folded block keeps its point in sight: its summary, the decisions still open, or how much is inside
+    var sum = b.summary || (b.kind === 'decisions' ? [openDecs.length ? openDecs.length + ' open' : '', (b.settled || []).length ? b.settled.length + ' settled' : ''].filter(Boolean).join(' · ') : count ? count + ' inside' : '');
     var bp = 'blocks[' + i + ']', tp = b.title ? pa(bp + '.title') : '';
-    var h = '<section class="block" id="' + esc(id) + '">' + (fold ? '<details class="fold"><summary><h2 class="sec"' + tp + '>' + title + '</h2><span class="sum"' + (b.summary ? pa(bp + '.summary') : '') + '>' + (b.summary || (count ? count + ' inside' : '')) + '</span></summary>' : (title ? '<h2 class="sec"' + tp + '>' + title + '</h2>' : '')) + (b.sub ? '<p class="sub"' + pa(bp + '.sub') + '>' + nl(b.sub) + '</p>' : '');
+    var h = '<section class="block" id="' + esc(id) + '">' + (fold ? '<details class="fold bfold"><summary><h2 class="sec"' + tp + '>' + title + '</h2><span class="sum"' + (b.summary ? pa(bp + '.summary') : '') + '>' + sum + '</span></summary>' : (title ? '<h2 class="sec"' + tp + '>' + title + '</h2>' : '')) + (b.sub ? '<p class="sub"' + pa(bp + '.sub') + '>' + nl(b.sub) + '</p>' : '');
     switch (b.kind) {
       case 'today':
         h += '<details class="fold"><summary><h3' + (b.label ? pa(bp + '.label') : '') + '>' + esc(b.label || 'How it works today') + '</h3><span class="sum">' + b.items.length + ' places in the code</span></summary>' + card(id, list(b.items, bp + '.items'), 'How it works today') + '</details>';
@@ -521,10 +553,31 @@ window.PLAN = {"title":"Link previews in their own worker","status":{"badge":"op
              '<div class="dwrap" data-b="' + i + '"><iframe class="design" sandbox="allow-scripts allow-forms allow-modals" title="' + esc(b.title || 'Design reference') + '" srcdoc="' + esc(dopts[0].srcdoc || '') + '"></iframe></div>', 'Design reference'); break;
       case 'reused':
         h += card(id, list(b.items, bp + '.items'), 'Reused'); break;
+      case 'beforeafter':
+        // two sides, each any view (a table, prose, a data model as text); or, the simple case, row by row
+        if (!b.rows) { h += '<div class="ba2">' + [['before', 'Before'], ['after', 'After']].map(function (s) { return '<div class="ba-col ' + s[0] + '"><div class="ba-l">' + s[1] + '</div>' + anyView(b[s[0]] || {}, id + '/' + s[0], bp + '.' + s[0]) + '</div>'; }).join('') + '</div>'; break; }
+        // a row that changes shows both sides, a row that stays the same is one quiet line
+        h += '<div class="ba"><div class="ba-head" aria-hidden="true"><span></span><span>Before</span><span>After</span></div>' + b.rows.map(function (r, k) {
+          var rp = bp + '.rows[' + k + ']', same = r.after == null || r.after === r.before;
+          return '<div class="ba-row' + (same ? ' same' : '') + '"' + ca(id + '/row/' + k, strip(r.about)) + '><div class="ba-about"><b' + pa(rp + '.about') + '>' + nl(r.about) + '</b>' + (r.badge ? tag(r.badge) : '') + '</div>' +
+                 '<div class="ba-side before"><span class="ba-l">' + (same ? 'No change' : 'Before') + '</span>' + sp(rp + '.before', nl(r.before)) + '</div>' + (same ? '' : '<div class="ba-side after"><span class="ba-l">After</span>' + sp(rp + '.after', nl(r.after)) + '</div>') + '</div>';
+        }).join('') + '</div>';
+        break;
+      case 'custom':
+        h += anyView(b.view, id, bp + '.view'); break;
       default:
-        h += '<div class="grid2' + (b.wide ? ' wide' : '') + '">' + (b.cards || []).map(function (c, j) { return card(id + '/' + j, (c.title ? '<h3' + pa(bp + '.cards[' + j + '].title') + '>' + c.title + '</h3>' : '') + sp(bp + '.cards[' + j + '].html', nl(c.html)), strip(c.title || '')); }).join('') + '</div>';
+        h += cards(b.cards || [], id, bp, b.wide);
     }
     return h + (fold ? '</details>' : '') + '</section>';
+  }
+
+  function cards(cs, id, cp, wide) { return '<div class="grid2' + (wide ? ' wide' : '') + '">' + cs.map(function (c, j) { return card(id + '/' + j, (c.title ? '<h3' + pa(cp + '.cards[' + j + '].title') + '>' + c.title + '</h3>' : '') + sp(cp + '.cards[' + j + '].html', nl(c.html)), strip(c.title || '')); }).join('') + '</div>'; }
+  // a view outside the map (a custom block, a side of a before and after): the node views, plus ports, prose cards and text
+  function anyView(v, id, vp) {
+    if (v.type === 'section') return cards(v.cards || [], id, vp, v.wide);
+    if (v.type === 'ports') return '<div class="grid2">' + (v['in'] ? portHtml('Input', v['in'], 'From', vp + '.in') : '') + (v.out ? portHtml('Output', v.out, 'To', vp + '.out') : '') + '</div>';
+    if (v.type === 'text') return '<div class="card"><pre class="vtext"' + pa(vp + '.text') + '>' + esc(v.text) + '</pre></div>';
+    return '<div class="card">' + viewHtml(v, id, vp) + '<div class="note" hidden></div></div>';
   }
 
   /* ---------- calls ---------- */
@@ -556,14 +609,18 @@ window.PLAN = {"title":"Link previews in their own worker","status":{"badge":"op
            b.settled.map(function (r, k) { return '<tr' + ca(id + '/settled/' + k, strip(r.decision).slice(0, 60)) + '><td' + pa(bp + '.settled[' + k + '].decision') + '>' + nl(r.decision) + '</td><td' + pa(bp + '.settled[' + k + '].from') + '>' + nl(r.from) + '</td><td' + (nl(r.considered) ? pa(bp + '.settled[' + k + '].considered') : '') + '>' + (nl(r.considered) || '—') + '</td></tr>'; }).join('') + '</table></div></details>';
     }
     if (b.open && b.open.length) {
-      h += '<h3 class="openhead">Open decisions · ' + b.open.length + '</h3><p class="sub">Click an option to see its details. Press <b>Choose</b> to answer. The first option is the recommendation.</p>';
+      h += (b.title ? '' : '<h3 class="openhead">Open decisions · ' + b.open.length + '</h3>') + '<p class="sub">Click an option to see its details. Press <b>Choose</b> to answer. The first option is the recommendation.</p>';
       b.open.forEach(function (d, n) {
-        var pick = store.picks[d.id], op = bp + '.open[' + n + ']';
-        h += '<div class="dec" id="d-' + esc(d.id) + '" data-dec="' + esc(d.id) + '"' + ca('decision/' + d.id, 'Decision ' + (n + 1) + ' · ' + strip(d.title)) + '><h3>' + tag(pick != null ? 'answered' : 'open') + (n + 1) + ' · ' + sp(op + '.title', d.title) + '</h3><p class="ctx"' + pa(op + '.context') + '>' + nl(d.context).replace(/(?:\s|<br>)*<b>(Why now|Known|Affected)/g, '<br><b>$1') + '</p><div class="opts">';
+        var pick = store.picks[d.id], op = bp + '.open[' + n + ']', ctx = nl(d.context || '').replace(/<b>[^<]*<\/b>(?=(?:\s|<br>)*(?:<b>|$))/g, '').trim();
+        h += '<div class="dec" id="d-' + esc(d.id) + '" data-dec="' + esc(d.id) + '"' + ca('decision/' + d.id, 'Decision ' + (n + 1) + ' · ' + strip(d.title)) + '><h3>' + tag(pick != null ? 'answered' : 'open') + (n + 1) + ' · ' + sp(op + '.title', d.title) + '</h3>' + (ctx ? '<p class="ctx"' + pa(op + '.context') + '>' + ctx.replace(/(?:\s|<br>)*<b>(Why now|Known|Affected)/g, '<br><b>$1') + '</p>' : '');
+        var cmp = d.options.filter(function (o) { return o.gains || o.costs; }).length > 1, undo = cmp && d.options.some(function (o) { return o.reversible; });
+        if (cmp) h += '<div class="tblwrap cmp"><table class="deftable"><tr><th style="width:26%">Option</th><th>You get</th><th>You give up</th>' + (undo ? '<th style="width:14%">Undo</th>' : '') + '</tr>' + d.options.map(function (o, i) { var oo = op + '.options[' + i + ']'; return '<tr><td><b>' + nl(o.label) + '</b></td><td' + pa(oo + '.gains') + '>' + nl(o.gains || '') + '</td><td' + pa(oo + '.costs') + '>' + nl(o.costs || '') + '</td>' + (undo ? '<td' + pa(oo + '.reversible') + '>' + nl(o.reversible || '') + '</td>' : '') + '</tr>'; }).join('') + '</table></div>';
+        if (d.recommend) h += '<p class="ctx rec"><b>Recommendation.</b> ' + sp(op + '.recommend', nl(d.recommend)) + '</p>';
+        h += '<div class="opts">';
         d.options.forEach(function (o, i) {
-          var chosen = pick === i, oo = op + '.options[' + i + ']';
-          h += '<button type="button" class="opt" data-i="' + i + '" aria-expanded="' + (i === 0 && pick == null) + '">' + (i === 0 ? tag('recommended') : '') + sp(oo + '.label', o.label) + (chosen ? '<span class="pick">✓ your answer</span>' : '') + '</button>' +
-               '<div class="optd' + ((i === 0 && pick == null) || chosen ? ' show' : '') + '"><dl><dt>How</dt><dd' + pa(oo + '.how') + '>' + nl(o.how) + '</dd><dt>Gains</dt><dd' + pa(oo + '.gains') + '>' + nl(o.gains) + '</dd><dt>Costs</dt><dd' + pa(oo + '.costs') + '>' + nl(o.costs) + '</dd><dt>Effort / risk</dt><dd' + pa(oo + '.effort') + '>' + nl(o.effort) + '</dd><dt>Reversible?</dt><dd' + pa(oo + '.reversible') + '>' + nl(o.reversible) + '</dd></dl><button type="button" class="btn choose" data-i="' + i + '">' + (chosen ? 'Chosen · undo' : 'Choose this option') + '</button></div>';
+          var chosen = pick === i, oo = op + '.options[' + i + ']', first = i === 0 && pick == null && !(cmp && !o.how && !o.effort);
+          h += '<button type="button" class="opt" data-i="' + i + '" aria-expanded="' + first + '">' + (i === 0 ? tag('recommended') : '') + sp(oo + '.label', o.label) + (chosen ? '<span class="pick">✓ your answer</span>' : '') + '</button>' +
+               '<div class="optd' + (first || chosen ? ' show' : '') + '"><dl>' + [['how', 'How'], ['gains', 'Gains'], ['costs', 'Costs'], ['effort', 'Effort / risk'], ['reversible', 'Reversible?']].filter(function (f) { return !cmp || f[0] === 'how' || f[0] === 'effort'; }).map(function (f) { return /[^\s—-]/.test(o[f[0]] || '') ? '<dt>' + f[1] + '</dt><dd' + pa(oo + '.' + f[0]) + '>' + nl(o[f[0]]) + '</dd>' : ''; }).join('') + '</dl><button type="button" class="btn choose" data-i="' + i + '">' + (chosen ? 'Chosen · undo' : 'Choose this option') + '</button></div>';
         });
         h += '<button type="button" class="opt other" data-i="other" aria-expanded="' + (pick === 'other') + '">Other…' + (pick === 'other' ? '<span class="pick">✓ your answer</span>' : '') + '</button>' +
              '<div class="optd' + (pick === 'other' ? ' show' : '') + '"><label class="oth">Your own answer<textarea rows="3" aria-label="Your own answer to decision ' + (n + 1) + '">' + esc(pick === 'other' ? store.other[d.id] : '') + '</textarea></label><button type="button" class="btn use">' + (pick === 'other' ? 'Chosen · undo' : 'Use this answer') + '</button></div>';
@@ -582,7 +639,7 @@ window.PLAN = {"title":"Link previews in their own worker","status":{"badge":"op
     ['picks', 'other', 'comments', 'struck', 'edits', 'sent'].forEach(function (k) { if (!store[k] || typeof store[k] !== 'object') store[k] = {}; });
     Object.keys(store.picks).forEach(function (k) { if (store.picks[k] === 'other' && !store.other[k]) delete store.picks[k]; });   // an Other answer is its text
     store.quotes = (store.quotes || []).filter(function (q) { return q && q.quote && q.id; });
-    P.blocks.forEach(function (b, i) { blockIds[b.id || b.kind + (b.kind === 'section' ? i : '')] = i; });
+    P.blocks.forEach(function (b, i) { blockIds[bid(b, i)] = i; });
     mapBlock = P.blocks.filter(function (b) { return b.kind === 'map'; })[0];
     N = mapBlock ? mapBlock.nodes : {};
     mapPath = mapBlock ? 'blocks[' + P.blocks.indexOf(mapBlock) + '].nodes' : '';
@@ -729,7 +786,7 @@ window.PLAN = {"title":"Link previews in their own worker","status":{"badge":"op
     var ov = document.getElementById('overview'), dt = document.getElementById('detail');
     ov.hidden = true; dt.hidden = false; renderDetail(id); dt.classList.remove('fade'); void dt.offsetWidth; dt.classList.add('fade');
     crumbs(id); if (location.hash !== '#' + id) history.replaceState(null, '', '#' + id);
-    var c = document.getElementById('crumbs'); if (c) c.scrollIntoView({ block: 'start' });
+    var c = document.getElementById('crumbs'); if (c) { if (c.closest('details')) c.closest('details').open = true; c.scrollIntoView({ block: 'start' }); }
   }
   function goHome() {
     if (editing) finishEdit(true);
@@ -843,7 +900,7 @@ window.PLAN = {"title":"Link previews in their own worker","status":{"badge":"op
   function quoteById(id) { return store.quotes.filter(function (q) { return q.id === id; })[0]; }
 
   // Page order: each plan field gets its place in the data; the top level, a block and a node list their keys in the order the page shows them.
-  var TOP = ['title', 'status', 'opening', 'done', 'examplesNote', 'examples', 'blocks'], BLOCKFIRST = ['title', 'summary', 'sub', 'label'], NODEFIRST = ['badges', 'title', 'one', 'in', 'view', 'notes', 'out', 'exampleLabel', 'example'];
+  var TOP = ['title', 'status', 'request', 'opening', 'done', 'examplesNote', 'examples', 'blocks'], BLOCKFIRST = ['title', 'summary', 'sub', 'label'], NODEFIRST = ['badges', 'title', 'one', 'in', 'view', 'notes', 'out', 'exampleLabel', 'example'];
   function orderPlan() {
     var seq = 0;
     (function walk(v, path) {
@@ -876,7 +933,7 @@ window.PLAN = {"title":"Link previews in their own worker","status":{"badge":"op
     if (parts.length < 2) return bp;
     if (ix[parts[1]]) return bp + '.' + ix[parts[1]] + '[' + parts[2] + ']';
     if (named[parts[1]]) return bp + '.' + named[parts[1]];
-    if (/^\d+$/.test(parts[1])) return ORDER[bp + '.cards[' + parts[1] + ']'] != null ? bp + '.cards[' + parts[1] + ']' : bp + '.extra[' + parts[1] + ']';
+    if (/^\d+$/.test(parts[1])) return ['.cards[', '.view.cards[', '.extra['].map(function (f) { return bp + f + parts[1] + ']'; }).filter(function (q) { return ORDER[q] != null; })[0] || bp;
     return bp;
   }
   function labelOf(k) {
@@ -1439,6 +1496,8 @@ window.PLAN = {"title":"Link previews in their own worker","status":{"badge":"op
   // The bar answers one question: what does the person do next? It shows where they are, and the one
   // action that fits. `sends` is true when the page can send the response itself; else the action copies it.
   var barState = { sends: false, confirming: false };
+  // a plan with no decisions block has nothing open, so it can lock; an explainer never locks
+  function lockable() { return !!decBlock || (P.profile || 'plan') === 'plan'; }
   function plural(n, w) { return n + ' ' + w + (n > 1 ? 's' : ''); }
   function updateBar() {
     var bar = document.getElementById('bar'); if (!bar) return;
@@ -1462,7 +1521,7 @@ window.PLAN = {"title":"Link previews in their own worker","status":{"badge":"op
     } else if (notes) {
       st = notes.charAt(0).toUpperCase() + notes.slice(1) + ' to send';
       acts = [['send', verb + ' comments', 'send']];
-    } else if (decBlock) {
+    } else if (lockable()) {
       st = 'Every decision is settled';
       acts = [['lock', 'Lock design', 'ok']];
     } else {
@@ -1513,7 +1572,7 @@ window.PLAN = {"title":"Link previews in their own worker","status":{"badge":"op
       out.push('');
     }
     var left = openDecs.filter(function (d) { return store.picks[d.id] == null; }).length;
-    if (!decBlock) return out.join('\n').replace(/\n+$/, '');
+    if (!lockable()) return out.join('\n').replace(/\n+$/, '');
     out.push('## Lock'); out.push(lock ? 'locked' : (openDecs.length ? (left ? 'not yet: ' + left + ' decision(s) not answered' : 'ready: all decisions answered; move them to the settled table and offer the lock') : 'not locked'));
     return out.join('\n');
   }
@@ -1535,10 +1594,11 @@ window.PLAN = {"title":"Link previews in their own worker","status":{"badge":"op
     init();
     if (P.readonly) document.body.classList.add('readonly');  // a brief for a reviewer: nothing to answer, comment on or lock
     var h = '<div class="wrap"><h1>' + sp('title', esc(P.title)) + (P.status ? (openDecs.length ? '<a class="tag ' + esc(P.status.badge) + '" href="#decisions"' + pa('status.text') + '>' + esc(P.status.text) + '</a>' : tag(P.status.badge, P.status.text, 'status.text')) : '') + '</h1>';
+    if (P.request) h += '<blockquote class="request"' + pa('request') + '>' + nl(esc(P.request)) + '</blockquote>';
     if (P.opening) h += '<p class="opening"' + pa('opening') + '>' + nl(P.opening) + '</p>';
     if (P.done) h += '<p class="done"><b>Done when</b> ' + sp('done', nl(P.done)) + '</p>';
     if (P.examples && P.examples.length) h += '<div class="exstrip" role="note"><b>Examples on this page.</b> ' + sp('examplesNote', nl(P.examplesNote)) + P.examples.map(function (e, j) { return '<span class="exb"><b' + pa('examples[' + j + '].name') + '>' + esc(e.name) + '</b>' + sp('examples[' + j + '].text', nl(e.text)) + '</span>'; }).join('') + '</div>';
-    if (P.blocks.length > 4) h += '<nav class="toc" aria-label="Sections">' + P.blocks.map(function (b, i) { var id = b.id || b.kind + (b.kind === 'section' ? i : ''); var label = b.title && b.kind === 'section' ? b.title : (TOC_TITLES[b.kind] || b.title || b.kind); if (b.kind === 'decisions' && openDecs.length) label += ' · ' + openDecs.length + ' open'; return '<a href="#' + esc(id) + '"' + (b.kind === 'section' && b.title ? pa('blocks[' + i + '].title') : '') + '>' + esc(label) + '</a>'; }).join('') + '</nav>';
+    if (P.blocks.length > 4) h += '<nav class="toc" aria-label="Sections">' + P.blocks.map(function (b, i) { var id = bid(b, i); var label = b.title && b.kind === 'section' ? b.title : (TOC_TITLES[b.kind] || b.title || b.kind); if (b.kind === 'decisions' && openDecs.length) label += ' · ' + openDecs.length + ' open'; return '<a href="#' + esc(id) + '"' + (b.kind === 'section' && b.title ? pa('blocks[' + i + '].title') : '') + '>' + esc(label) + '</a>'; }).join('') + '</nav>';
     h += P.blocks.map(renderBlock).join('');
     h += '</div><div class="chgrail" id="chgrail"></div>';
     h += '<div class="qbar" id="qbar" role="toolbar" aria-label="The selected text" hidden><button type="button" data-t="comment" title="Comment on the selected words"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M3 4h14v9H9l-4 3v-3H3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>Comment</button>' +
@@ -1623,6 +1683,19 @@ window.PLAN = {"title":"Link previews in their own worker","status":{"badge":"op
       function setFull(on) { cardEl.classList.toggle('full', on); document.documentElement.classList.toggle('dlock', on); full.textContent = on ? 'Close' : 'Full size'; }
       full.addEventListener('click', function () { setFull(!cardEl.classList.contains('full')); });
       document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setFull(false); });
+    });
+    // a link to a place in a folded block opens the block first: the status, the next decision, the contents
+    document.addEventListener('click', function (e) {
+      var a = e.target.closest && e.target.closest('a[href^="#"]'), t = a && document.getElementById(a.getAttribute('href').slice(1)), f = t && t.querySelector(':scope > details.bfold');
+      if (f) f.open = true;
+      for (var d = t && t.closest('details'); d; d = d.parentElement.closest('details')) d.open = true;
+    });
+    // a part in a custom block shows its note under the view
+    document.addEventListener('click', function (e) {
+      var n = e.target.closest && e.target.closest('section.block .card [data-n]'), s = n && n.closest('section.block'), bi = s ? blockIds[s.id] : null, k = n && n.getAttribute('data-n'), t = bi != null ? (P.blocks[bi].notes || {})[k] : null, box = t != null && n.closest('.card').querySelector('.note');
+      if (!box) return;
+      n.closest('.card').querySelectorAll('[data-n]').forEach(function (x) { x.classList.toggle('on', x === n); x.setAttribute('aria-pressed', String(x === n)); });
+      box.hidden = false; box.innerHTML = '<b>' + esc(k) + '.</b> ' + sp(pk('blocks[' + bi + '].notes', k), nl(t)); decorate(box);
     });
     document.querySelectorAll('.toc a').forEach(function (l) { l.addEventListener('click', function () { var d = document.querySelector(l.getAttribute('href') + ' details.fold'); if (d && !l.getAttribute('href').match(/decisions/)) d.open = true; }); });
     updateBar();

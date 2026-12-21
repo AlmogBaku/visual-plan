@@ -11,7 +11,7 @@ setup uses.
 
 ```
 <this skill's directory>/
-  references/sections.md        ← the section contract: the story, the extras and their tests, what no block holds
+  references/building-blocks.md        ← the blocks: the usual story, each block's test, what no block holds
   references/words.md           ← the writing rules (STE) and the badge vocabulary
   references/nodes.md           ← the node tree: views, depth, the response, how to author the data
   runtime/visualplan.css  visualplan.js   ← one runtime; the pack inlines them
@@ -26,20 +26,20 @@ setup uses.
 
 - **It is the kickoff for one change, told as one story.** The core only: what breaks, how it works
   today, the core design after, the core decisions, what is out. The person and the agent agree on what
-  matters here, and the person can show the page to peers as the kickoff document. The map is the spine:
-  the target state. Decisions are one block: a reader who skips them still learns the design.
+  matters here, and the person can show the page to peers as the kickoff document. Decisions are one
+  block: a reader who skips them still learns the design.
 - **The less critical detail waits for the plan.** Non-functional aspects, minor features, edge cases and
   complete inventories need no kickoff: they go to the implementation plan after the lock. The test for
   every box, zoom, step and card: it changes what is built, or a peer at the kickoff is lost without it.
-- **Its size follows the task.** A change whose brief is ten lines in the chat is one diagram and a few
-  lines on the page. A short page is a correct page. When a brief exists, the page holds that brief and
+- **Its size follows the task.** A change whose kickoff is ten lines in the chat is one diagram and a few
+  lines on the page. A short page is a correct page. When a kickoff exists, the page holds that kickoff and
   nothing more: it adds the drawing and the clickable options, never content.
 - **It is written for a colleague** who knows the project but not everything about it. It is short and
   clear, and it gives that reader the full picture. Say the fact, not the scene before it: "PostBox cannot
   schedule messages", not "A person who writes at night wants the message to arrive in the morning".
-- **The story is open; the rest is folded or absent.** Evidence and reference fold to one line. A section
-  that does not pass its test in `references/sections.md` is not written: fewer sections is the default,
-  and YAGNI holds for the page as for the design.
+- **What the reader needs to decide is open; the rest is folded or absent.** Evidence and reference fold to
+  one line. A block that does not pass its test in `references/building-blocks.md` is not written: fewer blocks
+  is the default, and YAGNI holds for the page as for the design.
 - **It carries design, not implementation.** No code sketches, no classes, no file:line for code that does
   not exist yet, no task lists, no who-does-what. File references appear only as evidence about today's
   code: in *current state*, and in the *known* facts of a decision.
@@ -58,17 +58,18 @@ setup uses.
 - **The person owns every fork.** Recommend; never preselect, never lock on their behalf.
 - **It stays small, and does not grow by edits.** It names concepts, not values: ports, header names,
   env vars and config keys go to the implementation plan. The pack reports the size and its change since
-  the last pack, and warns when the page grows while the design does not (`references/sections.md` › Size).
+  the last pack, and warns when the page grows while the design does not (`references/building-blocks.md` › Size).
 
-## Sections
+## Blocks
 
-The story, always written, in this order: **opening and done** · **today** · **map** · **decisions** ·
-**scope**. The map has a case followed through it only when the brief has one. Every block has a title that says its point; the titles alone tell the design.
+A plan is built from blocks the author picks, in the order the story needs; none is required. The usual
+story: what we do and why, in the **opening** (the subtitle); the solution, shown the way the work needs
+it (**map**, **before and after**, **design** mockup, **data** models, a **custom** view, or free **markdown** or **html**); sometimes what
+was declined (the settled table) and what is out (**scope**); then the open **decisions**. Every block has
+a title that says its point; the titles alone tell the design. The author sets each block's `fold`: open
+what the reader needs to decide, fold evidence and reference.
 
-Extras, each written only when its test is true, then folded: **terms** · **traces** · **constraints** ·
-**data models** · **risks and behaviour changes** · **reused** · **design reference** (open).
-
-What each holds, its test, and the mistake it exists to prevent are in `references/sections.md`. Read it
+What each block holds, its test, and the mistake it prevents are in `references/building-blocks.md`. Read it
 before writing.
 
 ## The node tree
@@ -107,13 +108,13 @@ conversation, not the YAML, the HTML, or the lint rounds. When the runtime has s
 Agent tool; Codex: a spawned agent), the main session does steps 1, 6, 7 and 8 and gives steps 2 to 5 to
 one **page builder**:
 
-- **It receives** the brief as the person read it, word for word, when one exists; the main session does
+- **It receives** the kickoff as the person read it, word for word, when one exists; the main session does
   not write a longer outline for it. The builder transcribes: every box, zoom, step and card traces to a
-  sentence of the brief, and it adds only the diagram's layout and the option panels. Each item stays
-  the kind of thing the brief made it (a settled decision stays in the settled table, a constraint stays
-  a constraint), and a field the brief has nothing for stays empty: a settled row whose brief names no
-  rejected alternative has no `considered`. With no brief, it
-  receives the brief's content, not a draft page: the opening, what is true when the change is done,
+  sentence of the kickoff, and it adds only the diagram's layout and the option panels. Each item stays
+  the kind of thing the kickoff made it (a settled decision stays in the settled table, a constraint stays
+  a constraint), and a field the kickoff has nothing for stays empty: a settled row whose kickoff names no
+  rejected alternative has no `considered`. With no kickoff, it
+  receives the kickoff's content, not a draft page: the opening, what is true when the change is done,
   today's parts it replaces (with file references), the core design parts and how they connect, the
   decisions (settled, and open with their options and the recommendation), the scope and the retired
   terms. In both cases: the output path and this skill's directory; and the mockup files with their
@@ -121,7 +122,7 @@ one **page builder**:
 - **It does** steps 2 to 5: reads `references/`, writes `plan.yaml`, packs, and fixes every lint error
   itself until the pack reports 0 errors. It never opens the page in a browser: opening is step 6, in the
   main session.
-- **It returns** only the path to `plan.html`, the titles of the open decisions, the extras it left out,
+- **It returns** only the path to `plan.html`, the titles of the open decisions, the blocks it left out,
   the lint result with the pack's `size` and `since last pack` lines, and at most 150 words, plus any question it cannot settle from what it received. Never
   the YAML or the HTML.
 - **The main session never opens** `plan.yaml` or `plan.html`. A response from the page is answered in chat
@@ -140,7 +141,7 @@ A runtime without subagents does steps 2 to 5 inline.
 1. **Read first.** The current code the change touches, the platform's own documentation for every
    mechanism the plan names, in the platform's own words (never invent a mechanism the platform does not
    have), and the person's earlier choices. A mechanism you are about to drop: read its code before you call it a leftover.
-2. **Write the story**, the map and its zooms as nodes, then only the extras whose test is true.
+2. **Write the blocks** the story needs, each only when its test is true; the map's zooms are nodes.
 3. **Sweep** for KISS, DRY and YAGNI before each publish: every custom mechanism, cache, probe, side table
    or classification needs a measured reason or goes. Then grep the page for every retired term, and
    check each diagram from its numbers (`references/nodes.md` › A diagram that reads).
@@ -148,7 +149,7 @@ A runtime without subagents does steps 2 to 5 inline.
    structure, retired terms; and warns on size, growth and exact values) and writes `plan.html`, one self-contained file with the runtime inlined.
 5. **Publish** the packed `plan.html` the way the calling skill or the setup says. The file alone works
    wherever it is opened.
-6. **Hand over** with the link (the URL, or the `file://` path), one line, the open list, and the extras
+6. **Hand over** with the link (the URL, or the `file://` path), one line, the open list, and the blocks
    left out, so the person can ask for one. Open the page in the browser once, on the first publish only.
    A republish writes the same path and never opens it again, which would stack a new tab each round: a
    served page reloads itself within about 3 s; a page opened from disk cannot watch its file, so the
@@ -189,11 +190,11 @@ reopens a decision and the page goes back to the open state.
 
 ## Anti-patterns
 
-Code in the plan · a page longer than its brief · a zoom, a case or a card written to fill a slot ·
+Code in the plan · a page longer than its kickoff · a zoom, a case or a card written to fill a slot ·
 ledger wording · an invented platform mechanism · two vocabularies for one thing ·
 marks on a trace when all code is new · a constraint without its reason · a mechanism dropped without
 reading its code · mechanisms drawn beside the flow instead of in it · a tag that is not a badge · a
-section added without asking · an extra written because it can be filled · a second paragraph of narrative ·
+section added without asking · a block written because it can be filled · a second paragraph of narrative ·
 a page that grows with every edit round · a value (port, header, env var, address, config key) where a
 concept belongs · a settled row for a choice that had no alternative · a box on a box, or an arrow that
 ends in the air · a kind that only its colour shows.

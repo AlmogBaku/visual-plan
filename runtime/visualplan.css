@@ -201,7 +201,9 @@ svg .nd:hover .zoom, svg .nd:focus-visible .zoom { opacity: 1; }
 .dec { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; margin-top: 12px; position: relative; }
 .dec h3 { margin: 0 0 8px; font-size: 16.5px; }
 .ctx { font-size: 14.5px; line-height: 1.7; margin: 0 0 6px; max-width: 86ch; }
-.opts { display: grid; gap: 8px; margin-top: 10px; }
+.tblwrap.cmp { margin-top: 12px; } .cmp td:first-child { color: var(--fg); }
+.ctx.rec { margin: 12px 0 0; }
+.opts { display: grid; gap: 8px; margin-top: 14px; }
 .opt { text-align: left; font: 600 14.5px var(--body); color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; cursor: pointer; }
 .opt:hover, .opt:focus-visible { border-color: var(--accent); outline: none; } .opt:focus-visible { box-shadow: 0 0 0 1px var(--accent); }
 .opt[aria-expanded="true"] { border-color: var(--accent); }
@@ -420,3 +422,36 @@ details.fold[open] > summary { margin-bottom: 12px; }
 }
 /* a read-only page (the reviewer's brief) has no bar and no comment tools */
 .readonly .bar,.readonly .qbar,.readonly .qpop,.readonly .chgrail,.readonly .review{display:none !important}
+/* the request, word for word, above the opening */
+.request { margin: 0 0 18px; padding: 8px 16px; border-left: 3px solid var(--line); font-size: 17px; max-width: 72ch; }
+/* before and after: two sides, row by row; a row that stays the same is one quiet line; on a phone the sides stack */
+.ba { display: grid; gap: 10px; }
+.ba-head, .ba-row { display: grid; grid-template-columns: minmax(0, .6fr) minmax(0, 1fr) minmax(0, 1fr); gap: 10px 28px; align-items: stretch; }
+.ba-head span, .ba-l { font: 600 11.5px var(--mono); letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
+.ba-head span { padding: 0 16px; }
+.ba-about { padding: 14px 0; font-family: var(--display); } .ba-about .tag { display: table; margin-top: 6px; }
+.ba-side { position: relative; border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; background: var(--surface); }
+.ba-side.before { background: var(--sunk); color: var(--muted); }
+.ba-side.after { border-color: var(--accent); background: var(--accent-soft); }
+.ba-side.after::before { content: ''; position: absolute; left: -22px; top: 50%; width: 14px; height: 14px; margin-top: -7px; background: var(--accent); -webkit-mask: var(--arrow) center / contain no-repeat; mask: var(--arrow) center / contain no-repeat; }
+.ba { --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2.5 8h10M8.5 4l4 4-4 4' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+.ba-row.same .ba-side { grid-column: 2 / -1; background: none; border-style: dashed; padding-top: 8px; padding-bottom: 8px; }
+.ba-row.same .ba-about { padding: 8px 0; color: var(--muted); }
+.ba-l { display: none; margin-bottom: 4px; } .ba-row.same .ba-l { display: inline; margin-right: 10px; }
+.ba2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px 28px; align-items: start; }
+.ba2 .ba-l { display: block; padding: 0 0 8px 4px; } .ba-col { min-width: 0; } .ba-col.after > .card, .ba-col.after > .grid2 > .card { border-color: var(--accent); background: var(--accent-soft); }
+.ba2 > .ba-col > .grid2 { grid-template-columns: minmax(0, 1fr); }
+.vtext { font-size: 13px; }
+@media (max-width: 640px) {
+  .ba2 { grid-template-columns: minmax(0, 1fr); }
+  .ba-head { display: none; } .ba { gap: 18px; }
+  .ba-row { grid-template-columns: minmax(0, 1fr); gap: 6px; } .ba-row.same .ba-side { grid-column: auto; }
+  .ba-about { padding: 0; } .ba-l { display: block; } .ba-side.after::before { content: none; }
+}
+
+/* markdown block: the rendered markdown keeps the page's type and colours */
+.vmd > :first-child { margin-top: 0; } .vmd > :last-child { margin-bottom: 0; }
+.vmd pre { background: var(--sunk); padding: .7em .9em; border-radius: 6px; overflow-x: auto; font-size: .86em; line-height: 1.45; }
+.vmd code { font-family: var(--mono); }
+.vmd table { border-collapse: collapse; } .vmd th, .vmd td { border-bottom: 1px solid var(--line); padding: .35em .7em; text-align: left; }
+.ba-col .vmd pre { margin: 0; }
