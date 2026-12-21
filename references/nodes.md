@@ -99,13 +99,15 @@ inside a folded block (the status, "go to the next" decision, the contents) open
                                { about: "The Sent folder", before: "unchanged" } ] }   // a row with no after is the same, shown quiet
 { kind: "beforeafter", before: { type: "text", text: "message:\n  sent_at: time" }, after: { type: "text", text: "…" } }   // or two views side by side
 { kind: "custom", title: "…", view: { type: "table", columns: [..], rows: [[..]] }, notes: { part: "…" } }   // one view, anywhere
+{ kind: "markdown", title: "…", md: "…" }   // free markdown, rendered when the page is packed; fenced code is allowed here
+{ kind: "html", title: "…", raw: "<…>" }   // raw HTML, placed as written: the escape hatch
 { kind: "design", file: "alm-48.design.html", sub: "…" }   // the mockup beside the plan; the pack inlines it
 { kind: "design", sub: "…", options: [ { label: "A · Menu", file: "a.design.html" }, { label: "B · Inline", file: "b.design.html" } ] }   // one tab for each option of an open visual decision
 { kind: "section", title: "…", wide: true, cards: [ { title: "…", html: "…" } ] }   // a generic extra; wide: one card per line
 ```
 
 A `custom` block, and each side of a `beforeafter`, takes one view: any type a node uses (see Views),
-plus `ports` (`in` and `out`, as in a node), `section` (`cards`, prose) and `text` (a monospace block, shown as typed, for a
+plus `ports` (`in` and `out`, as in a node), `section` (`cards`, prose), `markdown` (`md`, so a code before and after is two fenced blocks), `html` (`raw`) and `text` (a monospace block, shown as typed, for a
 data model or a config shown as text; the no-code lint allows it there). A part in its view shows its note
 from the block's `notes`. On a narrow screen the two sides stack.
 

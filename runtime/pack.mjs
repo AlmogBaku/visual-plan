@@ -53,6 +53,11 @@ const walk = (v, path, fn) => {
 };
 
 // ---- structure
+// A markdown or html block is the escape hatch: a custom block whose one view the author writes freely.
+for (const b of P.blocks) if (b.kind === 'markdown' || b.kind === 'html') {
+  b.view = b.kind === 'markdown' ? { type: 'markdown', md: b.md } : { type: 'html', raw: b.raw };
+  delete b.md; delete b.raw; b.kind = 'custom';
+}
 const TODAY_PATH = 'blocks\\[' + P.blocks.map((b) => b.kind).indexOf('today') + '\\]\\.items';
 // a plan is built from the blocks its story needs, in any order; an explainer keeps its map and terms
 const CORE = plan ? [] : ['map', 'terms'];
@@ -74,7 +79,8 @@ for (const b of P.blocks.filter((x) => x.kind === 'design')) for (const o of des
   if (o !== b && !o.label) err('design: each option needs a label');
 }
 // custom and the two sides of a beforeafter take any view a map node has, plus ports, prose cards and text
-const VIEWS = ['diagram', 'ports', 'parts', 'calls', 'machine', 'table', 'section', 'text'], isView = (v) => VIEWS.includes((v || {}).type);
+const VIEWS = ['diagram', 'ports', 'parts', 'calls', 'machine', 'table', 'section', 'text', 'markdown', 'html'];
+const isView = (v) => VIEWS.includes((v || {}).type) && (v.type !== 'markdown' || typeof v.md === 'string') && (v.type !== 'html' || typeof v.raw === 'string');
 for (const b of P.blocks.filter((x) => x.kind === 'beforeafter')) if (b.rows ? !b.rows.length || b.rows.some((r) => !r.about || r.before == null) : !isView(b.before) || !isView(b.after)) err('beforeafter: needs rows (each with about and before), or a before and an after view of type ' + VIEWS.join(', '));
 for (const b of P.blocks.filter((x) => x.kind === 'custom')) if (!isView(b.view)) err('custom "' + strip(b.title) + '": needs a view of type ' + VIEWS.join(', '));
 // YAML reads an unquoted list item that holds ": " as a mapping, and the page would print it as [object Object]
@@ -205,8 +211,8 @@ const TODAY = TODAY_PATH; // the today block: evidence about the current code
 const ALLOWED_CODE = new RegExp('^(' + TODAY + '|blocks\\[\\d+\\]\\.(cards\\[\\d+\\]\\.html|open\\[\\d+\\]\\.context))'); // data cards, decision context
 const ALLOWED_REF = new RegExp('^(' + TODAY + '|blocks\\[\\d+\\]\\.(open\\[\\d+\\]\\.context|settled))');
 walk(P.blocks, 'blocks', (s, path) => {
-  if (/<pre|```|\bdef |\bclass \w+\(|=>\s*\{|function\s*\(/.test(s) && !ALLOWED_CODE.test(path) && !/\.svg$/.test(path) && !/\.calls$|(view|before|after)\.text$|\.example$/.test(path)) err('code in the plan at ' + path);
-  if (plan && /\b[\w\/-]+\.(py|ts|js|go|java|rs|rb|sql|md|yaml|yml|toml)(:\d+)?\b/.test(strip(s)) && !ALLOWED_REF.test(path) && !/\.svg$|\.calls$|(view|before|after)\.text$|\.example$|retired/.test(path)) warn('file reference outside current state or a decision at ' + path);
+  if (/<pre|```|\bdef |\bclass \w+\(|=>\s*\{|function\s*\(/.test(s) && !ALLOWED_CODE.test(path) && !/\.svg$/.test(path) && !/\.calls$|(view|before|after)\.text$|\.example$|\.(md|raw)$/.test(path)) err('code in the plan at ' + path);
+  if (plan && /\b[\w\/-]+\.(py|ts|js|go|java|rs|rb|sql|md|yaml|yml|toml)(:\d+)?\b/.test(strip(s)) && !ALLOWED_REF.test(path) && !/\.svg$|\.calls$|(view|before|after)\.text$|\.example$|\.(md|raw)$|retired/.test(path)) warn('file reference outside current state or a decision at ' + path);
 });
 
 // ---- retired terms
@@ -222,7 +228,7 @@ walk(P.blocks, 'blocks', (s, path) => { const mm = s.match(/<b>(Keep|Flag|Recomm
 const BAD = { utilize: 'use', leverage: 'use', perform: 'do', ensure: 'make sure', verify: 'make sure', demonstrate: 'show', indicate: 'show', commence: 'start', terminate: 'stop', obtain: 'get', provide: 'give', 'prior to': 'before', 'in order to': 'to', however: 'but', additionally: 'also', 'etc.': 'list the items', whatever: 'say the thing', should: 'must or can', may: 'can', might: 'can' };
 const seen = new Set();
 walk(P.blocks, 'blocks', (s, path) => {
-  if (/\.svg$|\.calls$|(view|before|after)\.text$|\.example$|exampleLabel|retired|\.label$/.test(path)) return;
+  if (/\.svg$|\.calls$|(view|before|after)\.text$|\.example$|\.(md|raw)$|exampleLabel|retired|\.label$/.test(path)) return;
   const text = strip(s); if (!text) return;
   if (plan && /\b\w+n't\b|\b(it|that|there|what|who)'s\b|\b(I|you|we|they)'(re|ve|ll|d)\b/i.test(text)) warn('contraction at ' + path);
   if (plan) for (const w of Object.keys(BAD)) { const re = new RegExp('\\b' + w.replace('.', '\\.') + '\\b', 'i'); if (re.test(text)) { const k = w + '@' + path; if (!seen.has(k)) { seen.add(k); warn('STE: "' + w + '" → ' + BAD[w] + ' at ' + path); } } }
@@ -255,6 +261,10 @@ if (Object.keys(size).length) writeFileSync(sizeFile, JSON.stringify(size) + '\n
 
 // ---- inline each design reference
 for (const b of P.blocks) if (b.kind === 'design') for (const o of designFiles(b)) o.srcdoc = readFileSync(resolve(dirname(src), o.file), 'utf8');
+
+// ---- render each markdown view to HTML here, so the page carries no markdown library
+const { marked } = createRequire(import.meta.url)('./vendor/marked.js');
+for (const b of P.blocks) for (const v of [b.view, b.before, b.after]) if (v && v.type === 'markdown') v.raw = marked.parse(v.md);
 
 // ---- compose the page and inline the runtime
 const css = readFileSync(join(here, 'visualplan.css'), 'utf8');

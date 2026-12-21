@@ -64,7 +64,7 @@ setup uses.
 
 A plan is built from blocks the author picks, in the order the story needs; none is required. The usual
 story: what we do and why, in the **opening** (the subtitle); the solution, shown the way the work needs
-it (**map**, **before and after**, **design** mockup, **data** models, or a **custom** view); sometimes what
+it (**map**, **before and after**, **design** mockup, **data** models, a **custom** view, or free **markdown** or **html**); sometimes what
 was declined (the settled table) and what is out (**scope**); then the open **decisions**. Every block has
 a title that says its point; the titles alone tell the design. The author sets each block's `fold`: open
 what the reader needs to decide, fold evidence and reference.

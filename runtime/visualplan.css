@@ -448,3 +448,10 @@ details.fold[open] > summary { margin-bottom: 12px; }
   .ba-row { grid-template-columns: minmax(0, 1fr); gap: 6px; } .ba-row.same .ba-side { grid-column: auto; }
   .ba-about { padding: 0; } .ba-l { display: block; } .ba-side.after::before { content: none; }
 }
+
+/* markdown block: the rendered markdown keeps the page's type and colours */
+.vmd > :first-child { margin-top: 0; } .vmd > :last-child { margin-bottom: 0; }
+.vmd pre { background: var(--sunk); padding: .7em .9em; border-radius: 6px; overflow-x: auto; font-size: .86em; line-height: 1.45; }
+.vmd code { font-family: var(--mono); }
+.vmd table { border-collapse: collapse; } .vmd th, .vmd td { border-bottom: 1px solid var(--line); padding: .35em .7em; text-align: left; }
+.ba-col .vmd pre { margin: 0; }

@@ -98,6 +98,8 @@ Prevents: a decision taken on the person's behalf, a fork hidden in prose.
 | reused | the new code calls or borrows something a reader would expect it to write again | the parts called, and the material borrowed | a false claim of reuse, or of novelty |
 | design | the plan carries a mockup of a screen it adds or reshapes | a working mockup file beside the plan, never screenshots; one per option while a visual decision is open | a design judged from words |
 | custom | the story needs a view no other block gives: a second diagram, a table, a state machine, prose | one view of the types a map node uses | a fact forced into a block that does not fit it |
+| markdown | the content is easiest to write as markdown: prose with a table, or code (two fenced blocks in a before and after show a struct or a schema changing) | markdown, rendered when the page is packed | a structured block that exists only to look structured |
+| html | nothing else can show it: an embedded chart, a one-off widget | raw HTML, placed as written; the page's checks do not see inside it | the escape hatch used where a block above fits |
 
 ## What no block holds
 

@@ -115,6 +115,8 @@
     if (v.type === 'section') return cards(v.cards || [], id, vp, v.wide);
     if (v.type === 'ports') return '<div class="grid2">' + (v['in'] ? portHtml('Input', v['in'], 'From', vp + '.in') : '') + (v.out ? portHtml('Output', v.out, 'To', vp + '.out') : '') + '</div>';
     if (v.type === 'text') return '<div class="card"><pre class="vtext"' + pa(vp + '.text') + '>' + esc(v.text) + '</pre></div>';
+    // the escape hatch: markdown (rendered by the pack) and raw HTML, placed as written
+    if (v.type === 'markdown' || v.type === 'html') return '<div class="card vraw' + (v.type === 'markdown' ? ' vmd' : '') + '">' + (v.raw || '') + '</div>';
     return '<div class="card">' + viewHtml(v, id, vp) + '<div class="note" hidden></div></div>';
   }
 
