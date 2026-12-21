@@ -118,7 +118,7 @@ The full contract lives in the skill:
 
 ```text
 SKILL.md                  what the page is and is not, the steps, the two states
-references/sections.md    each block: what it holds, and the mistake it exists to prevent
+references/building-blocks.md    each block: what it holds, and the mistake it exists to prevent
 references/nodes.md       the node tree and its views: diagram, ports, calls, machine, table, options, section
 references/words.md       the STE writing rules and the badge vocabulary
 runtime/                  visualplan.css, visualplan.js, and pack.mjs (lint + compose)

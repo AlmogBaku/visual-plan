@@ -157,7 +157,7 @@ if (dec) {
 
 // ---- size (not for an explainer): a kickoff that grows with every edit round stops being read. The pack measures the
 // page, compares it with its last good pack (a `.size.json` file beside the plan) and warns on growth the
-// design does not explain. The guide numbers are in references/sections.md › Size; none of them is a gate.
+// design does not explain. The guide numbers are in references/building-blocks.md › Size; none of them is a gate.
 const counts = {};
 const sizeFile = src.replace(/\.[^.\/]+$/, '') + '.size.json';
 if (plan) {
@@ -174,7 +174,7 @@ if (plan) {
   walk(P, 'plan', (s, path) => { if (!/svg$|retired|\.file$|\.open\[|^plan\.review/.test(path)) words += strip(String(s).replace(/<svg[\s\S]*?<\/svg>/g, ' ')).split(/\s+/).filter(Boolean).length; });
   counts.words = words;
   const GUIDE = { 'map boxes': 7, 'settled decisions': 8, words: 2400 };
-  for (const k of Object.keys(GUIDE)) if (counts[k] > GUIDE[k]) warn('size: ' + k + ' ' + counts[k] + ' is over the guide of ' + GUIDE[k] + '; merge, fold into a zoom, or cut before you add (sections.md › Size)');
+  for (const k of Object.keys(GUIDE)) if (counts[k] > GUIDE[k]) warn('size: ' + k + ' ' + counts[k] + ' is over the guide of ' + GUIDE[k] + '; merge, fold into a zoom, or cut before you add (building-blocks.md › Size)');
   if (P.done && strip(P.done).split(/(?<=[.!?])\s+/).filter(Boolean).length > 1) warn('done: one sentence');
   // growth between rounds: words up by more than a sixth while the design (boxes, nodes, open decisions) stayed the same
   let prev = null;

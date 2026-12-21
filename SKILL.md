@@ -1,6 +1,6 @@
 ---
 name: visual-plan
-description: Write the kickoff for one change as one interactive HTML page that reads as one story, built from the blocks the work needs — what we do and why, the solution (a map, a before and after, a mockup, a data model), the decisions with clickable options — for the person who locks it and the peers they show it to. Use when invoked by name (/visual-plan, "make a visual plan", "visual plan for …"), or when a planning or explainer skill asks for its interactive page. Not a task list — the implementation plan is a separate document written after the lock.
+description: Write the kickoff for one change as one interactive HTML page that reads as one story — how it works today, a map of the core design, the core decisions with clickable options, what is out — for the person who locks it and the peers they show it to. Use when invoked by name (/visual-plan, "make a visual plan", "visual plan for …"), or when a planning or explainer skill asks for its interactive page. Not a task list — the implementation plan is a separate document written after the lock.
 ---
 
 # visual-plan
@@ -11,7 +11,7 @@ setup uses.
 
 ```
 <this skill's directory>/
-  references/sections.md        ← the blocks: the usual story, each block's test, what no block holds
+  references/building-blocks.md        ← the blocks: the usual story, each block's test, what no block holds
   references/words.md           ← the writing rules (STE) and the badge vocabulary
   references/nodes.md           ← the node tree: views, depth, the response, how to author the data
   runtime/visualplan.css  visualplan.js   ← one runtime; the pack inlines them
@@ -38,7 +38,7 @@ setup uses.
   clear, and it gives that reader the full picture. Say the fact, not the scene before it: "PostBox cannot
   schedule messages", not "A person who writes at night wants the message to arrive in the morning".
 - **What the reader needs to decide is open; the rest is folded or absent.** Evidence and reference fold to
-  one line. A block that does not pass its test in `references/sections.md` is not written: fewer blocks
+  one line. A block that does not pass its test in `references/building-blocks.md` is not written: fewer blocks
   is the default, and YAGNI holds for the page as for the design.
 - **It carries design, not implementation.** No code sketches, no classes, no file:line for code that does
   not exist yet, no task lists, no who-does-what. File references appear only as evidence about today's
@@ -58,7 +58,7 @@ setup uses.
 - **The person owns every fork.** Recommend; never preselect, never lock on their behalf.
 - **It stays small, and does not grow by edits.** It names concepts, not values: ports, header names,
   env vars and config keys go to the implementation plan. The pack reports the size and its change since
-  the last pack, and warns when the page grows while the design does not (`references/sections.md` › Size).
+  the last pack, and warns when the page grows while the design does not (`references/building-blocks.md` › Size).
 
 ## Blocks
 
@@ -69,7 +69,7 @@ was declined (the settled table) and what is out (**scope**); then the open **de
 a title that says its point; the titles alone tell the design. The author sets each block's `fold`: open
 what the reader needs to decide, fold evidence and reference.
 
-What each block holds, its test, and the mistake it prevents are in `references/sections.md`. Read it
+What each block holds, its test, and the mistake it prevents are in `references/building-blocks.md`. Read it
 before writing.
 
 ## The node tree
