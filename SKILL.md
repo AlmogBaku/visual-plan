@@ -16,6 +16,7 @@ setup uses.
   references/nodes.md           ← the node tree: views, depth, the response, how to author the data
   runtime/visualplan.css  visualplan.js   ← one runtime; the pack inlines them
   runtime/pack.mjs              ← lint + compose → one self-contained HTML file; `--reviewer` → the reviewer's brief
+  runtime/serve.mjs             ← serves the page on this machine and takes the response the person sends; needs only node
   runtime/vendor/js-yaml.js     ← the YAML parser (MIT), so the pack needs only node
   examples/short.yaml           ← a short synthetic plan, open: what most pages look like
   examples/example.yaml         ← a full synthetic plan for a complex change, open: the content file
@@ -147,9 +148,14 @@ A runtime without subagents does steps 2 to 5 inline.
    check each diagram from its numbers (`references/nodes.md` › A diagram that reads).
 4. **Pack.** `node <skill dir>/runtime/pack.mjs plan.yaml` runs the lint (no code in the plan, STE words,
    structure, retired terms; and warns on size, growth and exact values) and writes `plan.html`, one self-contained file with the runtime inlined.
-5. **Publish** the packed `plan.html` the way the calling skill or the setup says. The file alone works
-   wherever it is opened.
-6. **Hand over** with the link (the URL, or the `file://` path), one line, the open list, and the blocks
+5. **Publish** the packed `plan.html` from a server, because only a served page can send the person's
+   answers and the lock to you. Run `node <skill dir>/runtime/serve.mjs plan.html` in the background: it
+   prints the URL on this machine. Then run `node <skill dir>/runtime/serve.mjs wait <port>` in the
+   background, and again at once each time it returns: it prints what the person sent. `stop <port>`
+   ends the server at the lock. When the person reads from another machine, the calling skill or a
+   sharing skill serves the page instead (a tailnet, a tunnel). Never open the file from disk when a
+   server can run: the person would have to copy the response and paste it in chat.
+6. **Hand over** with the link (the URL; the `file://` path only when nothing can serve the page), one line, the open list, and the blocks
    left out, so the person can ask for one. Open the page in the browser once, on the first publish only.
    A republish writes the same path and never opens it again, which would stack a new tab each round: a
    served page reloads itself within about 3 s; a page opened from disk cannot watch its file, so the

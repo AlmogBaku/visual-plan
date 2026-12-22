@@ -94,6 +94,21 @@ node runtime/pack.mjs plan.yaml --reviewer       # → plan.reviewer.html, a one
 
 It also accepts `plan.json`, or `plan.js` with `window.PLAN = {...}`.
 
+### The server
+
+A page sends your response to the agent only when it is served. The skill has its own small server, for
+this machine, and it needs only node:
+
+```bash
+node runtime/serve.mjs plan.html   # prints http://127.0.0.1:<port>/plan.html
+node runtime/serve.mjs wait <port> # prints the next response you send from the page
+node runtime/serve.mjs stop <port>
+```
+
+It listens on 127.0.0.1 only, and it stops by itself an hour after the tab is closed. To read the page
+from another machine, serve it with a sharing skill. A page opened from disk still works: it gives you
+the response to copy and paste.
+
 ## How it works
 
 A page tells one story, top to bottom. These blocks are always written, in this order:
