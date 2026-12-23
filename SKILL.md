@@ -160,6 +160,9 @@ A runtime without subagents does steps 2 to 5 inline.
    A republish writes the same path and never opens it again, which would stack a new tab each round: a
    served page reloads itself within about 3 s; a page opened from disk cannot watch its file, so the
    hand-over says to refresh the tab.
+   The hand-over ends the turn: a served page asks its own decisions and takes the lock, and a question
+   dialog would cover it. Ask for them in chat only when nothing can serve the page or the person
+   answers there.
 7. **While the page is open:** answer every question in chat first; an updated page is not an answer.
    Edit on request, or for a routine fix, as a replacement (see *An edit round*). An Edit from the page
    is the person's wording for one field: the builder replaces that field's value, restores its markup,
